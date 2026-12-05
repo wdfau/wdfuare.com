@@ -1,53 +1,19 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#05071a" />
-  <title>June · UI/UX 设计作品集 | wdfuare.com</title>
-  <meta name="description" content="June 的 UI/UX 设计作品集：一张可以飞行浏览的 3D 设计画布。包含作品、过程记录、动效实验和联系方式。" />
-  <meta property="og:title" content="June · UI/UX 设计作品集" />
-  <meta property="og:description" content="一张可以飞行浏览的 3D 设计画布。设计，也把交互用代码做出来。" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://wdfuare.com/" />
-  <link rel="canonical" href="https://wdfuare.com/" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <style>html,body{margin:0;background:#05071a}</style>
-</head>
-<body>
-  <div id="stage" aria-hidden="true"></div>
-  <div id="labels"></div>
-
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="wdfuare.com 首页">WDFUARE<span>.com</span></a>
-    <div class="actions">
-      <button class="btn" id="btn-overview" type="button" aria-pressed="false">总览<kbd>Tab</kbd></button>
-    </div>
-  </header>
-
-  <nav id="nav" aria-label="区块导航"></nav>
-
-  <section id="hero">
-    <div class="en">Portfolio · 2026 · UI/UX</div>
-    <h1>你好，我是 <span class="hl">June</span><br />让界面动起来</h1>
-    <p>UI/UX 设计实习生，求职中。<br />从画板到能点的原型，我都自己做。</p>
-    <div class="hero-row">
-      <button class="cta" id="hero-cta" type="button">看作品 →</button>
-      <span class="hint"><span class="hint-desktop">点左边导航、滚动，或按 Tab 看全貌</span><span class="hint-touch">上下滑动，或点下方导航</span></span>
-    </div>
-  </section>
-
-  <aside id="panel" aria-live="polite" aria-hidden="true">
-    <div class="en"></div>
-    <h2></h2>
-    <p></p>
-    <a class="more" href="#" hidden></a>
-  </aside>
-
-  <div class="foot">© 2026 June · wdfuare.com</div>
-  <div id="toast" role="status"></div>
-  <div id="loader"><div class="en">Loading canvas…</div></div>
-
-  <script type="module" src="/src/main.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c0c0c" />
+    <meta
+      name="description"
+      content="June — UI/UX Designer & Engineer crafting vivid, interactive products, prototypes, and digital experiences."
+    />
+    <title>June — UI/UX Designer &amp; Engineer</title>
+    <link rel="icon" type="image/png" href="./images/moon.png" />
+    <link rel="preload" href="./images/portrait.png" as="image" fetchpriority="high" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
