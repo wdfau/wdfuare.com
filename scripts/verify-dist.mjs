@@ -33,30 +33,39 @@ function checkHtmlReferences(relHtmlPath, expectedTitleHint) {
     errors.push(`Unexpected <title> in dist/${relHtmlPath}: "${titleMatch[1]}" (expected "${expectedTitleHint}")`)
   }
 
-  // Verify every local relative script/link/img reference resolves inside dist/
+  // Verify every local relative script/link/img or CSS url(...) reference resolves inside dist/
   const baseDir = path.dirname(full)
-  const attrRe = /<(?:script|link|img)\b[^>]*(?:src|href)="([^"]+)"/gi
-  let match
-  while ((match = attrRe.exec(html)) !== null) {
-    const rawRef = match[1].trim()
+  const checkRef = (rawRef) => {
+    const trimmed = rawRef.trim().replace(/^['"]|['"]$/g, '')
     if (
-      !rawRef ||
-      rawRef.startsWith('http://') ||
-      rawRef.startsWith('https://') ||
-      rawRef.startsWith('data:') ||
-      rawRef.startsWith('#') ||
-      rawRef.startsWith('mailto:')
+      !trimmed ||
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('data:') ||
+      trimmed.startsWith('#') ||
+      trimmed.startsWith('mailto:')
     ) {
-      continue
+      return
     }
-    const cleanRef = rawRef.split(/[?#]/)[0]
+    const cleanRef = trimmed.split(/[?#]/)[0]
     const resolved = cleanRef.startsWith('/')
       ? path.join(distDir, cleanRef.slice(1))
       : path.resolve(baseDir, cleanRef)
 
     if (!resolved.startsWith(distDir) || !fs.existsSync(resolved)) {
-      errors.push(`Broken reference "${rawRef}" inside dist/${relHtmlPath}`)
+      errors.push(`Broken reference "${trimmed}" inside dist/${relHtmlPath}`)
     }
+  }
+
+  const attrRe = /<(?:script|link|img)\b[^>]*(?:src|href)="([^"]+)"/gi
+  let match
+  while ((match = attrRe.exec(html)) !== null) {
+    checkRef(match[1])
+  }
+
+  const cssUrlRe = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi
+  while ((match = cssUrlRe.exec(html)) !== null) {
+    checkRef(match[2])
   }
 }
 
