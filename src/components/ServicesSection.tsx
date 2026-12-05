@@ -5,7 +5,7 @@ export function ServicesSection() {
   return (
     <section className="work-services" id="capabilities" aria-labelledby="capabilities-title">
       <FadeIn y={36} className="capabilities-header">
-        <p className="capabilities-eyebrow">核心能力 · WHAT I BRING</p>
+        <p className="capabilities-eyebrow">WHAT I BRING</p>
         <h2 className="work-section-title" id="capabilities-title">
           Capabilities
         </h2>

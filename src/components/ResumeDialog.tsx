@@ -1,11 +1,14 @@
 import { useEffect, useId, useState, type RefObject } from 'react'
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowUpRight,
   Check,
   Copy,
   Download,
   FileText,
   Image as ImageIcon,
+  Loader2,
   Mail,
   X,
 } from 'lucide-react'
@@ -30,10 +33,11 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
   const headingId = useId()
   const [mode, setMode] = useState<ResumeViewMode>('summary')
   const [emailCopied, setEmailCopied] = useState(false)
-  const [imageStatus, setImageStatus] = useState<'idle' | 'working' | 'copied' | 'downloaded'>(
-    'idle',
-  )
+  const [imageStatus, setImageStatus] = useState<
+    'idle' | 'working' | 'copied' | 'downloaded' | 'error'
+  >('idle')
   const [downloadDone, setDownloadDone] = useState(false)
+  const [pdfLoaded, setPdfLoaded] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -43,6 +47,7 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
       setMode('summary')
       setImageStatus('idle')
       setDownloadDone(false)
+      setPdfLoaded(false)
     }
     dialog.addEventListener('close', handleDialogClose)
     return () => {
@@ -69,7 +74,8 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
       const outcome = await copyResumeAsImage(TRADITIONAL_RESUME_ASSETS.imageUrl)
       setImageStatus(outcome)
     } catch {
-      setImageStatus('idle')
+      setImageStatus('error')
+      window.setTimeout(() => setImageStatus('idle'), 2600)
       return
     }
     window.setTimeout(() => setImageStatus('idle'), 2200)
@@ -209,12 +215,32 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
             </div>
 
             <div className="resume-paper-controls">
+              {hasPdf && TRADITIONAL_RESUME_ASSETS.pdfUrl && (
+                <a
+                  className="resume-tool-btn"
+                  href={TRADITIONAL_RESUME_ASSETS.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>新窗口查看</span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              )}
+
               <button
                 type="button"
-                className={`resume-tool-btn ${imageStatus === 'copied' || imageStatus === 'downloaded' ? 'is-copied' : ''}`}
+                disabled={imageStatus === 'working'}
+                className={`resume-tool-btn ${
+                  imageStatus === 'copied' || imageStatus === 'downloaded' ? 'is-copied' : ''
+                } ${imageStatus === 'error' ? 'is-error' : ''}`}
                 onClick={() => void handleCopyAsImage()}
               >
-                {imageStatus === 'copied' ? (
+                {imageStatus === 'working' ? (
+                  <>
+                    <Loader2 size={15} className="spin-icon" aria-hidden="true" />
+                    <span>生成中…</span>
+                  </>
+                ) : imageStatus === 'copied' ? (
                   <>
                     <Check size={15} aria-hidden="true" />
                     <span>Copied!</span>
@@ -223,6 +249,11 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
                   <>
                     <Check size={15} aria-hidden="true" />
                     <span>已保存图片</span>
+                  </>
+                ) : imageStatus === 'error' ? (
+                  <>
+                    <AlertCircle size={15} aria-hidden="true" />
+                    <span>复制失败，请下载</span>
                   </>
                 ) : (
                   <>
@@ -263,11 +294,34 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
 
           <div className="resume-paper-stage">
             {hasPdf && TRADITIONAL_RESUME_ASSETS.pdfUrl ? (
-              <iframe
-                className="resume-pdf-frame"
-                src={`${TRADITIONAL_RESUME_ASSETS.pdfUrl}#view=FitH`}
-                title="June 纸质版简历 PDF"
-              />
+              <div className="resume-pdf-wrap">
+                {!pdfLoaded && (
+                  <div className="resume-pdf-loader" role="status" aria-live="polite">
+                    <div className="orbital-loader orbital-loader--sm" aria-hidden="true">
+                      <span className="orbital-loader-outer" />
+                      <span className="orbital-loader-inner" />
+                      <span className="orbital-loader-core" />
+                    </div>
+                    <span>正在加载 PDF 简历…</span>
+                  </div>
+                )}
+                <iframe
+                  className={`resume-pdf-frame ${pdfLoaded ? 'is-ready' : ''}`}
+                  src={`${TRADITIONAL_RESUME_ASSETS.pdfUrl}#view=FitH`}
+                  title="June 纸质版简历 PDF"
+                  onLoad={() => setPdfLoaded(true)}
+                />
+                <div className="resume-pdf-mobile-hint">
+                  <span>手机浏览器若仅显示首页，可</span>
+                  <a
+                    href={TRADITIONAL_RESUME_ASSETS.pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    直接打开完整 PDF ↗
+                  </a>
+                </div>
+              </div>
             ) : hasImage && TRADITIONAL_RESUME_ASSETS.imageUrl ? (
               <img
                 className="resume-image-sheet"

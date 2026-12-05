@@ -62,6 +62,7 @@ function checkHtmlReferences(relHtmlPath, expectedTitleHint) {
 
 // 1. Core main-site & GitHub Pages deliverables
 checkHtmlReferences('index.html', 'June')
+checkHtmlReferences('404.html', '404')
 const cnamePath = assertFile('CNAME')
 if (cnamePath && fs.readFileSync(cnamePath, 'utf8').trim() !== 'wdfuare.com') {
   errors.push(`Unexpected dist/CNAME value: ${fs.readFileSync(cnamePath, 'utf8').trim()}`)

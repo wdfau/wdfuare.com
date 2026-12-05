@@ -60,7 +60,7 @@ async function renderA4ResumeToPngBlob(): Promise<Blob> {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D unavailable')
 
-  const sans = '"PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif'
+  const sans = '"PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", sans-serif'
   const display = `Kanit, ${sans}`
 
   // Paper background

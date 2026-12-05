@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Sparkles, X } from 'lucide-react'
 import { PROJECTS, type ProjectCoverTile, type ProjectItem } from '../data/portfolio'
 import {
   bindModalDialogFallbacks,
@@ -19,9 +19,12 @@ interface ProjectCardProps {
 
 function ProjectCard({ project, index, total, progress, onContact }: ProjectCardProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const viewerImgRef = useRef<HTMLImageElement>(null)
   const headingId = useId()
   const [selected, setSelected] = useState(0)
   const [isViewerOpen, setIsViewerOpen] = useState(false)
+  const [imgStatus, setImgStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
+  const [imgRetryKey, setImgRetryKey] = useState(0)
   const prefersReducedMotion = useReducedMotion()
 
   const targetScale = 1 - (total - index - 1) * 0.03
@@ -69,6 +72,16 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
   }
 
   const activeImage = galleryImages[selected]
+
+  useEffect(() => {
+    if (!isViewerOpen || !activeImage) return
+    const imgEl = viewerImgRef.current
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+      setImgStatus('loaded')
+    } else {
+      setImgStatus('loading')
+    }
+  }, [isViewerOpen, selected, imgRetryKey, activeImage])
 
   return (
     <article
@@ -227,10 +240,46 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
 
           <p className="work-viewer-summary">{project.summary}</p>
 
-          <div className="work-viewer-stage">
+          <div className={`work-viewer-stage ${imgStatus === 'loading' ? 'is-loading' : ''}`}>
+            {isViewerOpen && imgStatus === 'loading' && (
+              <div className="work-viewer-skeleton" role="status" aria-live="polite">
+                <div className="orbital-loader orbital-loader--sm" aria-hidden="true">
+                  <span className="orbital-loader-outer" />
+                  <span className="orbital-loader-inner" />
+                  <span className="orbital-loader-core" />
+                </div>
+                <span className="work-viewer-skeleton-label">
+                  LOADING SLIDE {selected + 1} / {galleryImages.length}
+                </span>
+              </div>
+            )}
+
+            {isViewerOpen && imgStatus === 'error' && (
+              <div className="work-viewer-error" role="alert">
+                <div className="edge-error-icon" aria-hidden="true">
+                  <AlertCircle size={24} />
+                </div>
+                <p className="work-viewer-error-title">图片加载失败</p>
+                <p className="work-viewer-error-sub">请检查网络连接后重试当前页面</p>
+                <button
+                  type="button"
+                  className="edge-btn"
+                  onClick={() => {
+                    setImgStatus('loading')
+                    setImgRetryKey((k) => k + 1)
+                  }}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>重新加载</span>
+                </button>
+              </div>
+            )}
+
             {isViewerOpen && (
               <img
-                className="work-viewer-image"
+                ref={viewerImgRef}
+                key={`${activeImage.src}-${imgRetryKey}`}
+                className={`work-viewer-image ${imgStatus === 'loaded' ? 'is-loaded' : 'is-hidden'}`}
                 src={activeImage.src}
                 alt={activeImage.alt}
                 width={activeImage.width}
@@ -238,6 +287,8 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 loading="lazy"
                 fetchPriority="low"
                 decoding="async"
+                onLoad={() => setImgStatus('loaded')}
+                onError={() => setImgStatus('error')}
               />
             )}
           </div>

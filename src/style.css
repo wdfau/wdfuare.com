@@ -45,12 +45,11 @@
   --muted: rgba(215, 226, 234, 0.64);
   --gutter: 24px;
   --work-radius: clamp(36px, 4.9vw, 64px);
-  --font-sans: Kanit, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --font-sans: Kanit, 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   color-scheme: dark;
   font-family: var(--font-sans);
   color: var(--silver);
   background: var(--ink);
-  font-synthesis: none;
 }
 
 *,
@@ -282,9 +281,11 @@ button {
 }
 
 .marquee-hint {
-  font-size: 0.76rem;
-  color: rgba(215, 226, 234, 0.42);
-  letter-spacing: 0.04em;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(215, 226, 234, 0.44);
 }
 
 .marquee-row {
@@ -377,7 +378,7 @@ button {
 
 .marquee-tile-title {
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   color: #ffffff;
 }
@@ -482,18 +483,238 @@ button {
 }
 
 .lab-dialog-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
   background: #0c0c0e;
+  overflow: hidden;
 }
 
 .lab-dialog-frame {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
-  background: #ffffff;
+  background: #0c0c0e;
+  opacity: 0;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lab-dialog-frame.is-ready {
+  opacity: 1;
+}
+
+.lab-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background: #0c0c0e;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lab-loader.is-ready {
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+
+.lab-loader-backdrop {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.36) saturate(1.2);
+  transform: scale(1.04);
+  animation: loader-ambient 6s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes loader-ambient {
+  from { transform: scale(1.03) translate3d(-1%, -1%, 0); }
+  to { transform: scale(1.09) translate3d(1%, 1%, 0); }
+}
+
+.lab-loader-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 380px;
+  padding: 26px 30px;
+  border-radius: 20px;
+  border: 1px solid rgba(215, 226, 234, 0.16);
+  background: rgba(14, 14, 18, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.lab-loader-kicker {
+  margin: 4px 0 0;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(215, 226, 234, 0.56);
+}
+
+.lab-loader-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: #f4f7fb;
+}
+
+.lab-loader-bar {
+  position: relative;
+  width: 180px;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(215, 226, 234, 0.14);
+  overflow: hidden;
+}
+
+.lab-loader-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #a855f7, #f97316);
+  animation: progress-glide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes progress-glide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+/* Shared Dual-Ring Orbital Loader & Edge Action Controls */
+.orbital-loader {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orbital-loader--sm {
+  width: 42px;
+  height: 42px;
+}
+
+.orbital-loader-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(215, 226, 234, 0.14);
+  border-top-color: #38bdf8;
+  border-right-color: #a855f7;
+  animation: spin-cw 1.25s linear infinite;
+}
+
+.orbital-loader-inner {
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(215, 226, 234, 0.24);
+  border-bottom-color: #f97316;
+  animation: spin-ccw 2.1s linear infinite;
+}
+
+.orbital-loader-core {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e2ecf5;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.9);
+  animation: core-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes spin-cw {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spin-ccw {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes core-pulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.65; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+.edge-error-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  animation: error-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes error-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.28); }
+  50% { box-shadow: 0 0 0 10px rgba(248, 113, 113, 0); }
+}
+
+.edge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.edge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(215, 226, 234, 0.28);
+  background: rgba(215, 226, 234, 0.08);
+  color: var(--silver);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.edge-btn:hover {
+  background: rgba(215, 226, 234, 0.16);
+  border-color: rgba(215, 226, 234, 0.65);
+  transform: translateY(-1px);
+}
+
+.edge-btn--accent {
+  border-color: rgba(168, 85, 247, 0.62);
+  background: linear-gradient(123deg, #2b0636 0%, #8e158a 52%, #6222a8 100%);
+  color: #ffffff;
+}
+
+.spin-icon {
+  animation: spin-cw 0.9s linear infinite;
 }
 
 .row-0 {
@@ -1003,7 +1224,7 @@ button {
 
 .work-project-name h3 {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
   font-size: clamp(1.1rem, 2.15vw, 2.05rem);
   line-height: 1.15;
 }
@@ -1209,7 +1430,7 @@ button {
   margin: 0;
   max-width: 34em;
   font-size: clamp(0.9rem, 1.3vw, 1.08rem);
-  font-weight: 300;
+  font-weight: 400;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -1276,7 +1497,7 @@ button {
   color: var(--silver);
   text-decoration: none;
   font-size: clamp(0.9rem, 1.25vw, 1.05rem);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 0.04em;
   border-bottom: 1px solid rgba(215, 226, 234, 0.35);
   padding-bottom: 2px;
@@ -1340,7 +1561,7 @@ button {
 
 .footer-copy {
   margin: 0;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .footer-nav {
@@ -1562,7 +1783,7 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .resume-work-title {
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--silver);
 }
 
@@ -1669,10 +1890,21 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   filter: brightness(1.14);
 }
 
+.resume-tool-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 .resume-tool-btn.is-copied {
   border-color: rgba(74, 222, 128, 0.55);
   background: rgba(74, 222, 128, 0.16);
   color: #86efac;
+}
+
+.resume-tool-btn.is-error {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
 }
 
 .resume-paper-stage {
@@ -1684,14 +1916,68 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   overscroll-behavior: contain;
 }
 
-.resume-pdf-frame {
-  display: block;
+.resume-pdf-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 620px;
+}
+
+.resume-pdf-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 10px;
+  background: #14141a;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.resume-pdf-frame {
+  display: block;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 580px;
   border: 0;
   border-radius: 10px;
+  background: #14141a;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.resume-pdf-frame.is-ready {
+  opacity: 1;
   background: #ffffff;
+}
+
+.resume-pdf-mobile-hint {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.resume-pdf-mobile-hint a {
+  color: var(--silver);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  .resume-pdf-mobile-hint {
+    display: flex;
+  }
 }
 
 .resume-image-sheet {
@@ -1790,7 +2076,7 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 .resume-a4-strong {
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a !important;
 }
 
@@ -1801,7 +2087,7 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .resume-a4-skills strong {
   color: #0f172a;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .resume-a4-project-head {
@@ -1820,7 +2106,7 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .resume-a4-project-empty strong {
   color: #64748b !important;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .resume-a4-project-head strong {
@@ -2066,20 +2352,21 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 .work-viewer-bar h2 {
   margin: 0;
   font-size: clamp(1.2rem, 2.3vw, 1.85rem);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.15;
 }
 
 .work-viewer-summary {
   margin: 6px 0 0;
   font-size: clamp(0.84rem, 1.1vw, 0.92rem);
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.5;
   color: var(--muted);
   flex: none;
 }
 
 .work-viewer-stage {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -2087,6 +2374,69 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   justify-content: center;
   margin-block: clamp(10px, 1.4vh, 16px);
   overflow: hidden;
+}
+
+.work-viewer-skeleton {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: min(66svh, 700px);
+  border-radius: 14px;
+  border: 1px solid rgba(215, 226, 234, 0.1);
+  background: linear-gradient(
+    112deg,
+    #141418 25%,
+    #1f202a 48%,
+    #141418 72%
+  );
+  background-size: 240% 100%;
+  animation: skeleton-shimmer 1.65s ease-in-out infinite;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.work-viewer-skeleton-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: rgba(215, 226, 234, 0.52);
+}
+
+.work-viewer-error {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: min(66svh, 700px);
+  border-radius: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  background: radial-gradient(circle at 50% 35%, rgba(248, 113, 113, 0.08), #141418 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.work-viewer-error-title {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--silver);
+}
+
+.work-viewer-error-sub {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: var(--muted);
 }
 
 .work-viewer-image {
@@ -2097,6 +2447,26 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   max-height: min(66svh, 700px);
   border-radius: 14px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.work-viewer-image.is-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.work-viewer-image.is-loaded {
+  opacity: 1;
+  transform: scale(1);
+  animation: slide-settle 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slide-settle {
+  from { opacity: 0; transform: scale(0.986); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .work-viewer-caption {
@@ -2547,7 +2917,14 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   .marquee-row,
   .about-letter,
   .decoration-scroll,
-  .decoration-float {
+  .decoration-float,
+  .lab-loader-backdrop,
+  .lab-loader-bar-fill,
+  .orbital-loader-outer,
+  .orbital-loader-inner,
+  .orbital-loader-core,
+  .work-viewer-skeleton,
+  .edge-error-icon {
     animation: none !important;
   }
 

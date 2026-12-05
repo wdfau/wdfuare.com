@@ -7,7 +7,53 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-DvVU-R1L.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/index-DvVU-R1L.js" />
+  <script>
+    (function () {
+      var hasWebGL = false;
+      try {
+        var c = document.createElement('canvas');
+        hasWebGL = Boolean(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+      } catch (e) {
+        hasWebGL = false;
+      }
+      if (hasWebGL) {
+        var s = document.createElement('script');
+        s.type = 'module';
+        s.crossOrigin = 'anonymous';
+        s.src = './assets/index-DvVU-R1L.js';
+        document.head.appendChild(s);
+        return;
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        var stage = document.querySelector('.stage');
+        if (!stage) return;
+        stage.innerHTML =
+          '<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse 75% 75% at 50% 50%,#eeede8 0%,#d7d6cf 100%);color:#1a1a18;font-family:Inter,system-ui,sans-serif;text-align:center;">' +
+            '<div style="font:500 11px/1 JetBrains Mono,monospace;letter-spacing:0.14em;color:#ea5318;padding:5px 12px;border:1px solid rgba(234,83,24,0.35);border-radius:999px;background:rgba(255,255,255,0.6);">WEBGL 3D UNAVAILABLE · STATIC ENGINEERING CUTAWAYS</div>' +
+            '<h1 style="margin:0;font-size:clamp(1.3rem,2.6vw,1.9rem);font-weight:600;letter-spacing:0.06em;">ENGINE <span style="color:#ea5318">/</span> 2026</h1>' +
+            '<p style="margin:0;max-width:460px;font-size:0.86rem;line-height:1.6;color:rgba(26,26,24,0.68);">当前设备未启用 WebGL 实时 3D，以下展示四冲程单缸剖切与 V6 爆炸蓝图静帧预览。</p>' +
+            '<div style="display:flex;gap:8px;">' +
+              '<button id="fb-3d" type="button" style="padding:6px 14px;border-radius:999px;border:1px solid #1a1a18;background:#1a1a18;color:#fff;font:500 11px JetBrains Mono,monospace;cursor:pointer;">3D CUTAWAY</button>' +
+              '<button id="fb-v6" type="button" style="padding:6px 14px;border-radius:999px;border:1px solid rgba(26,26,24,0.3);background:rgba(255,255,255,0.7);color:#1a1a18;font:500 11px JetBrains Mono,monospace;cursor:pointer;">V6 BLUEPRINT</button>' +
+            '</div>' +
+            '<img id="fb-img" src="../../marquee/lab-02-a.webp" alt="ENGINE / 2026 3D cutaway preview" style="width:min(88vw,780px);height:auto;border-radius:14px;box-shadow:0 20px 48px rgba(0,0,0,0.16);border:1px solid rgba(26,26,24,0.12);transition:opacity 0.25s ease;" />' +
+          '</div>';
+        var img = document.getElementById('fb-img');
+        var b1 = document.getElementById('fb-3d');
+        var b2 = document.getElementById('fb-v6');
+        function pick(src, activeBtn, idleBtn) {
+          img.style.opacity = '0.35';
+          img.src = src;
+          img.onload = function () { img.style.opacity = '1'; };
+          activeBtn.style.background = '#1a1a18'; activeBtn.style.color = '#fff'; activeBtn.style.borderColor = '#1a1a18';
+          idleBtn.style.background = 'rgba(255,255,255,0.7)'; idleBtn.style.color = '#1a1a18'; idleBtn.style.borderColor = 'rgba(26,26,24,0.3)';
+        }
+        b1.addEventListener('click', function () { pick('../../marquee/lab-02-a.webp', b1, b2); });
+        b2.addEventListener('click', function () { pick('../../marquee/lab-02-b.webp', b2, b1); });
+      });
+    })();
+  </script>
   <link rel="stylesheet" crossorigin href="./assets/index-DbxUq6AV.css">
 </head>
 <body data-mode="3d">

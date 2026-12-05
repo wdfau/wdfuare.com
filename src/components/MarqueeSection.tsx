@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowUpRight, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, RefreshCw, X } from 'lucide-react'
 import { MARQUEE_LAB_ROWS, type MarqueeLabItem } from '../data/portfolio'
 import {
   bindModalDialogFallbacks,
@@ -12,13 +12,22 @@ export function MarqueeSection() {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const headingId = useId()
   const [activeLab, setActiveLab] = useState<MarqueeLabItem | null>(null)
+  const [labLoadState, setLabLoadState] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
+  const [labRetryKey, setLabRetryKey] = useState(0)
   const isLabOpenRef = useRef(false)
   const syncPlaybackRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     isLabOpenRef.current = activeLab !== null
     syncPlaybackRef.current()
-  }, [activeLab])
+
+    if (!activeLab) return
+    setLabLoadState('loading')
+    const slowTimer = window.setTimeout(() => {
+      setLabLoadState((current) => (current === 'loading' ? 'slow' : current))
+    }, 7500)
+    return () => window.clearTimeout(slowTimer)
+  }, [activeLab, labRetryKey])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -129,8 +138,15 @@ export function MarqueeSection() {
   }, [])
 
   const openLab = (item: MarqueeLabItem) => {
+    setLabRetryKey(0)
+    setLabLoadState('loading')
     setActiveLab(item)
     openTopLayerDialog(dialogRef.current)
+  }
+
+  const retryLab = () => {
+    setLabLoadState('loading')
+    setLabRetryKey((count) => count + 1)
   }
 
   const closeLab = () => {
@@ -145,7 +161,7 @@ export function MarqueeSection() {
     >
       <div className="marquee-meta">
         <span className="marquee-eyebrow">STYLE EXPLORATIONS · 07 INTERACTIVE LABS</span>
-        <span className="marquee-hint">点击任意卡片在线试玩</span>
+        <span className="marquee-hint">CLICK ANY CARD TO PLAY</span>
       </div>
 
       {MARQUEE_LAB_ROWS.map((row, rowIndex) => (
@@ -249,12 +265,74 @@ export function MarqueeSection() {
             </header>
 
             <div className="lab-dialog-stage">
+              <div
+                className={`lab-loader ${labLoadState === 'ready' ? 'is-ready' : ''} ${labLoadState === 'error' ? 'is-error' : ''}`}
+                aria-hidden={labLoadState === 'ready'}
+              >
+                <img
+                  className="lab-loader-backdrop"
+                  src={activeLab.poster}
+                  alt=""
+                  aria-hidden="true"
+                />
+                <div className="lab-loader-card" role="status" aria-live="polite">
+                  {labLoadState === 'error' ? (
+                    <div className="edge-error-icon" aria-hidden="true">
+                      <AlertCircle size={26} />
+                    </div>
+                  ) : (
+                    <div className="orbital-loader" aria-hidden="true">
+                      <span className="orbital-loader-outer" />
+                      <span className="orbital-loader-inner" />
+                      <span className="orbital-loader-core" />
+                    </div>
+                  )}
+
+                  <p className="lab-loader-kicker">
+                    LAB {activeLab.labNumber} · {activeLab.styleTag}
+                  </p>
+                  <p className="lab-loader-title">
+                    {labLoadState === 'error'
+                      ? `${activeLab.title} 加载失败`
+                      : labLoadState === 'slow'
+                        ? `正在加载 ${activeLab.title}，当前网络稍慢…`
+                        : `正在启动 ${activeLab.title}…`}
+                  </p>
+
+                  {labLoadState !== 'error' && (
+                    <div className="lab-loader-bar" aria-hidden="true">
+                      <span className="lab-loader-bar-fill" />
+                    </div>
+                  )}
+
+                  {(labLoadState === 'slow' || labLoadState === 'error') && (
+                    <div className="edge-actions">
+                      <button type="button" className="edge-btn" onClick={retryLab}>
+                        <RefreshCw size={14} aria-hidden="true" />
+                        <span>重新加载</span>
+                      </button>
+                      <a
+                        className="edge-btn edge-btn--accent"
+                        href={activeLab.labUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>新窗口直接打开</span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <iframe
-                key={activeLab.labUrl}
-                className="lab-dialog-frame"
+                key={`${activeLab.labUrl}-${labRetryKey}`}
+                className={`lab-dialog-frame ${labLoadState === 'ready' ? 'is-ready' : ''}`}
                 src={activeLab.labUrl}
                 title={`${activeLab.title} — Interactive Lab ${activeLab.labNumber}`}
                 allow="microphone; autoplay"
+                onLoad={() => setLabLoadState('ready')}
+                onError={() => setLabLoadState('error')}
               />
             </div>
           </div>
