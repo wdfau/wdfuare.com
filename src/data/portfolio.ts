@@ -78,19 +78,26 @@ export interface ProjectItem {
   status: 'empty' | 'active' | 'coming-soon'
   demoUrl?: string
   demoLabel?: string
+  pdfUrl?: string
   covers?: ProjectCoverTile[]
   images?: ProjectImageItem[]
 }
 
 export const OWNER_NAME = 'June'
 export const CONTACT_EMAIL = 'wbsszaaa@gmail.com'
+export const CONTACT_PHONE = '13957925234'
+export const CONTACT_PHONE_NOTE = '微信同号'
 
 export const RESUME_PROFILE = {
+  fullName: '王骋瑞',
   name: 'June',
   role: 'UI/UX Designer & Engineer',
   handle: '@wdfau',
   website: 'wdfuare.com',
-  education: '浙江理工大学 · 视觉传达设计（中美合作） · 本科',
+  phone: CONTACT_PHONE,
+  phoneNote: CONTACT_PHONE_NOTE,
+  cohort: '预计 2028 年毕业',
+  education: '浙江理工大学 · 视觉传达设计（中美合作） · 本科 · 预计 2028 年毕业',
   tools: 'Figma · Blender',
   techStack: 'React / TypeScript · Three.js · CSS Motion',
   summary:
@@ -98,7 +105,7 @@ export const RESUME_PROFILE = {
   highlights: [
     {
       label: '教育背景',
-      value: '浙江理工大学 · 视觉传达设计（中美合作） · 本科',
+      value: '浙江理工大学 · 视觉传达设计（中美合作） · 本科 · 预计 2028 年毕业',
       half: false,
     },
     {
@@ -371,38 +378,24 @@ export const MARQUEE_LAB_ROWS: MarqueeLabItem[][] = [
 export const CAPABILITIES: CapabilityItem[] = [
   {
     number: '01',
-    name: '界面与交互设计',
-    subtitle: 'UI / UX Design',
+    name: '交互设计与表达',
+    subtitle: 'Interaction & Expression',
     description:
-      '不拘泥于固定视觉套路，擅长根据产品定位、使用场景与客户诉求自由切换设计风格——无论是克制高效的工具感还是富有张力的创意表达，始终确保设计与体验真正为产品和客户服务。',
+      '根据产品语境自由切换视觉与交互语言，兼顾清晰的信息层级、细腻的微交互反馈与克制的动效节奏，让设计与体验真正服务于产品。',
   },
   {
     number: '02',
-    name: '动效与微交互表达',
-    subtitle: 'Motion & Micro-Interactions',
+    name: '技术栈与工程实现',
+    subtitle: 'Tech Stack & Engineering',
     description:
-      '注重转场节奏、缓动曲线与细腻的视觉反馈，结合现代 CSS 滚动动效、视差光影与 3D 视觉元素「让界面动起来」，在克制与表现力之间建立独特记忆点。',
+      '融合设计工具（Figma / Blender）与现代前端及实时 3D 技术栈（React / TypeScript / Three.js / CSS Motion），注重组件规范、多端适配与高还原度的独立交付。',
   },
   {
     number: '03',
-    name: 'AI 辅助原型与 Vibe Coding',
-    subtitle: 'AI Prototyping & Vibe Coding',
+    name: '原型 Demo 制作',
+    subtitle: 'Interactive Prototyping',
     description:
-      '不止步于静态画板，热爱用 Vibe Coding 与 AI 工具快速搭建可真实交互的 Web 与应用原型，在可运行的真实环境里即时验证交互手感、动效节奏与产品可行性。',
-  },
-  {
-    number: '04',
-    name: '设计系统与工程落地',
-    subtitle: 'Design Systems & Engineering',
-    description:
-      '兼具设计师的审美直觉与工程师的实现思维，注重组件规范、多端响应式、无障碍细节与前端还原度，能够独立推进从设计稿到上线成品的完整工程交付。',
-  },
-  {
-    number: '05',
-    name: '未知探索与跨界学习',
-    subtitle: 'Curiosity & Frontier Exploration',
-    description:
-      '对新技术、新工具与未知领域保持持续好奇，习惯在不确定中快速拆解、试错并构建认知；不给自己设限，乐于跨出单一学科边界，把前沿灵感转化为可落地的作品与解决方案。',
+      '不止步于静态画板，借助 AI 与代码快速搭建可真实交互的 Web 与桌面原型，在可运行的真实环境中即时验证交互手感与产品可行性。',
   },
 ]
 
@@ -423,8 +416,9 @@ export const PROJECTS: ProjectItem[] = [
     summary:
       '为同时使用多个 AI 订阅的用户打造的轻量桌面额度入口（macOS 菜单栏 & Windows 系统托盘），围绕「查额度、切账号、开项目」三层界面设计，平时退到余光里，需要时一眼看懂。',
     status: 'active',
-    demoUrl: 'https://wdfuare.com/quota/#demo',
-    demoLabel: '体验在线 Demo',
+    demoUrl: './quota/index.html',
+    demoLabel: '查看发布页',
+    pdfUrl: './projects/quota-board/Quota-Board.pdf',
     covers: [
       {
         src: './images/quota-v2-cover.png',
@@ -446,7 +440,7 @@ export const PROJECTS: ProjectItem[] = [
         alt: 'Quota Board macOS 菜单栏毛玻璃面板改版实景图',
         width: 1415,
         height: 632,
-        slideIndex: 3,
+        slideIndex: 4,
       },
     ],
     images: [
@@ -472,6 +466,13 @@ export const PROJECTS: ProjectItem[] = [
         height: 1080,
       },
       {
+        src: './images/quota-v2-challenges.webp',
+        alt: '问题与解决方案章节扉页',
+        caption: '问题与解决方案',
+        width: 1920,
+        height: 1080,
+      },
+      {
         src: './images/quota-v2-entry.png',
         alt: 'Quota Board V2 Challenge 01 — 从桌面常驻悬浮球改用系统菜单栏 / 托盘',
         caption: 'Challenge 01 · 入口设计迭代：从遮挡内容的桌面悬浮球收敛至菜单栏 / 托盘',
@@ -493,6 +494,20 @@ export const PROJECTS: ProjectItem[] = [
         height: 1080,
       },
       {
+        src: './images/quota-v2-cache.webp',
+        alt: '缓存一致性设计，保留上次有效的额度和采集时间',
+        caption: 'Challenge 03-2 · 缓存一致性',
+        width: 1920,
+        height: 1080,
+      },
+      {
+        src: './images/quota-v2-lifecycle.webp',
+        alt: '应用生命周期设计，区分收起面板、后台刷新与退出',
+        caption: 'Challenge 03-3 · 应用生命周期',
+        width: 1920,
+        height: 1080,
+      },
+      {
         src: './images/quota-v2-outcome.png',
         alt: 'Quota Board V2 项目复盘与下一步计划 — AI 协作方法沉淀与多端路线图',
         caption: '项目复盘与下一步计划 · 沉淀可复用的 AI 协作方法与多端演进路线',
@@ -500,9 +515,37 @@ export const PROJECTS: ProjectItem[] = [
         height: 1080,
       },
       {
+        src: './images/quota-v2-vibe.webp',
+        alt: '关于 Vibe Coding 的章节扉页',
+        caption: '关于 Vibe Coding',
+        width: 1920,
+        height: 1080,
+      },
+      {
+        src: './images/quota-v2-changes.webp',
+        alt: 'Vibe Coding 观察：我看到的变化',
+        caption: '我看到的变化',
+        width: 1920,
+        height: 1080,
+      },
+      {
+        src: './images/quota-v2-understanding.webp',
+        alt: 'Vibe Coding 观察：我如何理解它',
+        caption: '我如何理解它',
+        width: 1920,
+        height: 1080,
+      },
+      {
         src: './images/quota-v2-positioning.png',
         alt: 'Quota Board V2 关于 Vibe Coding — 设计开发者（Design Engineering）定位与专业价值',
         caption: '关于 Vibe Coding · 设计开发者（Design Engineering）的定位与交付闭环',
+        width: 1920,
+        height: 1080,
+      },
+      {
+        src: './images/quota-v2-action.webp',
+        alt: 'Vibe Coding 实践计划：我会如何行动',
+        caption: '我会如何行动',
         width: 1920,
         height: 1080,
       },

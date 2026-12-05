@@ -18,4 +18,4 @@ npm run preview  # http://127.0.0.1:5186/
 
 ## Traditional Resume Sync
 
-Locally, `scripts/sync-resume.mjs` automatically syncs the latest PDF or image from `../../传统简历` (`作品集/传统简历`) into `public/resume/` during `dev` and `build`. In CI environments (GitHub Actions), it detects any resume assets committed inside `public/resume/` without modifying the repository outside the workspace.
+Locally, `scripts/sync-resume.mjs` copies the latest Word document, PDF and preview image from `../../传统简历` into `public/resume/` during development and builds. The editable source is saved as `June-Resume.docx`. GitHub Actions builds the site using the committed files.

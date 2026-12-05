@@ -8,9 +8,9 @@ export interface TraditionalResumeAssets {
 }
 
 export const TRADITIONAL_RESUME_ASSETS: TraditionalResumeAssets = {
-  pdfUrl: null,
-  pdfFilename: null,
-  imageUrl: null,
-  imageFilename: null,
+  pdfUrl: "./resume/June-Resume.pdf",
+  pdfFilename: "June-Resume.pdf",
+  imageUrl: "./resume/June-Resume.png",
+  imageFilename: "June-Resume.png",
   sourceFolder: '作品集/传统简历',
 }

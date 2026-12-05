@@ -10,9 +10,10 @@ import {
   Image as ImageIcon,
   Loader2,
   Mail,
+  Phone,
   X,
 } from 'lucide-react'
-import { CAPABILITIES, CONTACT_EMAIL, RESUME_PROFILE } from '../data/portfolio'
+import { CAPABILITIES, CONTACT_EMAIL, CONTACT_PHONE, CONTACT_PHONE_NOTE, RESUME_PROFILE } from '../data/portfolio'
 import { TRADITIONAL_RESUME_ASSETS } from '../data/resumeAssets.generated'
 import { copyText } from '../utils/clipboard'
 import {
@@ -33,6 +34,7 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
   const headingId = useId()
   const [mode, setMode] = useState<ResumeViewMode>('summary')
   const [emailCopied, setEmailCopied] = useState(false)
+  const [phoneCopied, setPhoneCopied] = useState(false)
   const [imageStatus, setImageStatus] = useState<
     'idle' | 'working' | 'copied' | 'downloaded' | 'error'
   >('idle')
@@ -45,6 +47,8 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
     const unbindFallbacks = bindModalDialogFallbacks(dialog)
     const handleDialogClose = () => {
       setMode('summary')
+      setEmailCopied(false)
+      setPhoneCopied(false)
       setImageStatus('idle')
       setDownloadDone(false)
       setPdfLoaded(false)
@@ -65,6 +69,13 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
     if (!ok) return
     setEmailCopied(true)
     window.setTimeout(() => setEmailCopied(false), 2000)
+  }
+
+  const handleCopyPhone = async () => {
+    const ok = await copyText(CONTACT_PHONE)
+    if (!ok) return
+    setPhoneCopied(true)
+    window.setTimeout(() => setPhoneCopied(false), 2000)
   }
 
   const handleCopyAsImage = async () => {
@@ -161,26 +172,51 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
           </dl>
 
           <div className="resume-footer">
-            <div className="resume-contact-chip">
-              <Mail size={15} aria-hidden="true" />
-              <span>{CONTACT_EMAIL}</span>
-              <button
-                type="button"
-                className={`contact-copy-btn ${emailCopied ? 'is-copied' : ''}`}
-                onClick={() => void handleCopyEmail()}
-              >
-                {emailCopied ? (
-                  <>
-                    <Check size={14} aria-hidden="true" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} aria-hidden="true" />
-                    Copy
-                  </>
-                )}
-              </button>
+            <div className="resume-contact-stack">
+              <div className="resume-contact-chip">
+                <Phone size={14} aria-hidden="true" />
+                <span>
+                  {CONTACT_PHONE}（{CONTACT_PHONE_NOTE}）
+                </span>
+                <button
+                  type="button"
+                  className={`contact-copy-btn ${phoneCopied ? 'is-copied' : ''}`}
+                  onClick={() => void handleCopyPhone()}
+                >
+                  {phoneCopied ? (
+                    <>
+                      <Check size={14} aria-hidden="true" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={14} aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="resume-contact-chip">
+                <Mail size={14} aria-hidden="true" />
+                <span>{CONTACT_EMAIL}</span>
+                <button
+                  type="button"
+                  className={`contact-copy-btn ${emailCopied ? 'is-copied' : ''}`}
+                  onClick={() => void handleCopyEmail()}
+                >
+                  {emailCopied ? (
+                    <>
+                      <Check size={14} aria-hidden="true" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={14} aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="resume-actions">
@@ -293,7 +329,13 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
           </div>
 
           <div className="resume-paper-stage">
-            {hasPdf && TRADITIONAL_RESUME_ASSETS.pdfUrl ? (
+            {hasImage && TRADITIONAL_RESUME_ASSETS.imageUrl ? (
+              <img
+                className="resume-image-sheet"
+                src={TRADITIONAL_RESUME_ASSETS.imageUrl}
+                alt="王骋瑞 June 纸质版简历"
+              />
+            ) : hasPdf && TRADITIONAL_RESUME_ASSETS.pdfUrl ? (
               <div className="resume-pdf-wrap">
                 {!pdfLoaded && (
                   <div className="resume-pdf-loader" role="status" aria-live="polite">
@@ -322,12 +364,6 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
                   </a>
                 </div>
               </div>
-            ) : hasImage && TRADITIONAL_RESUME_ASSETS.imageUrl ? (
-              <img
-                className="resume-image-sheet"
-                src={TRADITIONAL_RESUME_ASSETS.imageUrl}
-                alt="June 纸质版简历"
-              />
             ) : (
               <article className="resume-a4-sheet" aria-label="June A4 简历预览">
                 <div className="resume-a4-accent" aria-hidden="true" />
@@ -337,6 +373,9 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
                     <p>{RESUME_PROFILE.role}</p>
                   </div>
                   <div className="resume-a4-meta">
+                    <span>
+                      {CONTACT_PHONE}（{CONTACT_PHONE_NOTE}）
+                    </span>
                     <span>{CONTACT_EMAIL}</span>
                     <span>
                       {RESUME_PROFILE.website} · GitHub {RESUME_PROFILE.handle}

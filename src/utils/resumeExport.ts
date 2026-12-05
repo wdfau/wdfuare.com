@@ -1,4 +1,6 @@
-import { CAPABILITIES, CONTACT_EMAIL, RESUME_PROFILE } from '../data/portfolio'
+import { CAPABILITIES, CONTACT_EMAIL, CONTACT_PHONE, CONTACT_PHONE_NOTE, RESUME_PROFILE } from '../data/portfolio'
+
+const NO_LINE_START_RE = /^[，。、！？：；」』》）】…—,.!?:;)]$/
 
 function wrapText(
   ctx: CanvasRenderingContext2D,
@@ -10,8 +12,13 @@ function wrapText(
   for (const char of [...text]) {
     const test = current + char
     if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current)
-      current = char
+      if (NO_LINE_START_RE.test(char)) {
+        lines.push(test)
+        current = ''
+      } else {
+        lines.push(current)
+        current = char
+      }
     } else {
       current = test
     }
@@ -78,20 +85,27 @@ async function renderA4ResumeToPngBlob(): Promise<Blob> {
   // Header block
   let y = 112
   ctx.fillStyle = '#0c0c0c'
-  ctx.font = `900 72px ${display}`
-  ctx.fillText(RESUME_PROFILE.name.toUpperCase(), padX, y)
+  ctx.font = `700 58px ${sans}`
+  ctx.fillText(RESUME_PROFILE.fullName, padX, y)
+  const cnW = ctx.measureText(RESUME_PROFILE.fullName).width
+  ctx.fillStyle = '#165dff'
+  ctx.font = `900 48px ${display}`
+  ctx.fillText(RESUME_PROFILE.name.toUpperCase(), padX + cnW + 20, y)
 
   ctx.fillStyle = '#475569'
   ctx.font = `500 24px ${display}`
-  ctx.fillText(RESUME_PROFILE.role, padX, y + 40)
+  ctx.fillText(`UI/UX 设计实习生  ·  ${RESUME_PROFILE.role}`, padX, y + 42)
 
   // Contact block (right-aligned)
   ctx.textAlign = 'right'
+  ctx.fillStyle = '#0f172a'
+  ctx.font = `600 21px ${sans}`
+  ctx.fillText(`${CONTACT_PHONE}（${CONTACT_PHONE_NOTE}）`, width - padX, y - 34)
   ctx.fillStyle = '#1e293b'
-  ctx.font = `400 21px ${sans}`
-  ctx.fillText(CONTACT_EMAIL, width - padX, y - 24)
+  ctx.font = `400 20px ${sans}`
+  ctx.fillText(CONTACT_EMAIL, width - padX, y)
   ctx.fillStyle = '#64748b'
-  ctx.fillText(`${RESUME_PROFILE.website}  ·  GitHub ${RESUME_PROFILE.handle}`, width - padX, y + 12)
+  ctx.fillText(`${RESUME_PROFILE.website}  ·  GitHub ${RESUME_PROFILE.handle}`, width - padX, y + 34)
   ctx.textAlign = 'left'
 
   y += 78
@@ -197,7 +211,7 @@ async function renderA4ResumeToPngBlob(): Promise<Blob> {
   ctx.fillStyle = '#94a3b8'
   ctx.font = `400 16px ${sans}`
   ctx.fillText(
-    `June · ${CONTACT_EMAIL} · ${RESUME_PROFILE.website}`,
+    `${RESUME_PROFILE.fullName} · ${RESUME_PROFILE.name} · ${CONTACT_PHONE}（${CONTACT_PHONE_NOTE}） · ${CONTACT_EMAIL} · ${RESUME_PROFILE.website}`,
     padX,
     height - 56,
   )

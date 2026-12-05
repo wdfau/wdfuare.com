@@ -81,6 +81,7 @@ if (!fs.existsSync(path.join(distDir, '.nojekyll'))) {
 }
 assertFile('images/portrait.webp')
 assertFile('images/quota-v2-cover.png')
+assertFile('projects/quota-board/Quota-Board.pdf')
 
 // 2. Preserved /quota/ sub-site
 checkHtmlReferences('quota/index.html', 'Quota Board')

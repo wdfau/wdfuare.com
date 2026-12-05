@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Sparkles, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw, Sparkles, X } from 'lucide-react'
 import { PROJECTS, type ProjectCoverTile, type ProjectItem } from '../data/portfolio'
 import {
   bindModalDialogFallbacks,
@@ -284,8 +284,6 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 alt={activeImage.alt}
                 width={activeImage.width}
                 height={activeImage.height}
-                loading="lazy"
-                fetchPriority="low"
                 decoding="async"
                 onLoad={() => setImgStatus('loaded')}
                 onError={() => setImgStatus('error')}
@@ -296,40 +294,68 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
           <p className="work-viewer-caption">{activeImage.caption}</p>
 
           <div className="work-viewer-controls">
-            <button
-              className="work-viewer-button"
-              type="button"
-              aria-label="Previous image"
-              onClick={() => changeImage(-1)}
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-            </button>
+            {project.pdfUrl && (
+              <a
+                className="work-viewer-file-link work-viewer-download"
+                href={project.pdfUrl}
+                aria-label={`下载为 PDF · ${project.title}`}
+                download
+              >
+                <Download size={16} aria-hidden="true" />
+                下载为 PDF
+              </a>
+            )}
 
-            <div className="work-viewer-dots" role="group" aria-label="Choose preview image">
-              {galleryImages.map((image, dotIndex) => (
-                <button
-                  key={image.src}
-                  type="button"
-                  className={`work-viewer-dot ${dotIndex === selected ? 'is-active' : ''}`}
-                  aria-label={`Show image ${dotIndex + 1} of ${galleryImages.length}`}
-                  aria-pressed={dotIndex === selected}
-                  onClick={() => setSelected(dotIndex)}
-                />
-              ))}
+            <div className="work-viewer-pagination">
+              <button
+                className="work-viewer-button"
+                type="button"
+                aria-label="Previous image"
+                onClick={() => changeImage(-1)}
+              >
+                <ChevronLeft size={20} aria-hidden="true" />
+              </button>
+
+              <div className="work-viewer-dots" role="group" aria-label="Choose preview image">
+                {galleryImages.map((image, dotIndex) => (
+                  <button
+                    key={image.src}
+                    type="button"
+                    className={`work-viewer-dot ${dotIndex === selected ? 'is-active' : ''}`}
+                    aria-label={`Show image ${dotIndex + 1} of ${galleryImages.length}`}
+                    aria-pressed={dotIndex === selected}
+                    onClick={() => setSelected(dotIndex)}
+                  />
+                ))}
+              </div>
+
+              <span className="work-viewer-counter" aria-live="polite">
+                {selected + 1} / {galleryImages.length}
+              </span>
+
+              <button
+                className="work-viewer-button"
+                type="button"
+                aria-label="Next image"
+                onClick={() => changeImage(1)}
+              >
+                <ChevronRight size={20} aria-hidden="true" />
+              </button>
             </div>
 
-            <span className="work-viewer-counter" aria-live="polite">
-              {selected + 1} / {galleryImages.length}
-            </span>
-
-            <button
-              className="work-viewer-button"
-              type="button"
-              aria-label="Next image"
-              onClick={() => changeImage(1)}
-            >
-              <ChevronRight size={20} aria-hidden="true" />
-            </button>
+            {project.pdfUrl && (
+              <a
+                className="work-viewer-file-link work-viewer-new-tab"
+                href={`${project.pdfUrl}#page=${selected + 1}`}
+                lang="en"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open in new tab — ${project.title} PDF, page ${selected + 1}`}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                Open in new tab
+              </a>
+            )}
           </div>
         </dialog>
       )}

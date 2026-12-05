@@ -15,6 +15,7 @@ function pickLatestFile(dir, matcher) {
   if (!fs.existsSync(dir)) return null
   const entries = fs
     .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith('~$'))
     .filter((entry) => entry.isFile() && matcher(path.extname(entry.name).toLowerCase()))
     .map((entry) => {
       const fullPath = path.join(dir, entry.name)
@@ -42,13 +43,18 @@ export function syncTraditionalResume() {
   let imageFilename = null
 
   if (hasExternalDir) {
+    const latestWord = pickLatestFile(externalResumeDir, (ext) => ext === '.docx')
     const latestPdf = pickLatestFile(externalResumeDir, (ext) => ext === '.pdf')
     const latestImage = pickLatestFile(externalResumeDir, (ext) => IMAGE_EXTS.has(ext))
 
     cleanPublicResumeDir()
 
-    if (latestPdf || latestImage) {
+    if (latestWord || latestPdf || latestImage) {
       fs.mkdirSync(publicResumeDir, { recursive: true })
+    }
+
+    if (latestWord) {
+      fs.copyFileSync(latestWord.fullPath, path.join(publicResumeDir, 'June-Resume.docx'))
     }
 
     if (latestPdf) {
