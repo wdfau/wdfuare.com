@@ -80,6 +80,7 @@ export interface ProjectItem {
   status: 'empty' | 'active' | 'coming-soon'
   demoUrl?: string
   demoLabel?: string
+  readerUrl?: string
   pdfUrl?: string
   covers?: ProjectCoverTile[]
   images?: ProjectImageItem[]
@@ -420,6 +421,7 @@ export const PROJECTS: ProjectItem[] = [
     status: 'active',
     demoUrl: './quota/index.html',
     demoLabel: '查看发布页',
+    readerUrl: './projects/quota-board/index.html',
     pdfUrl: './projects/quota-board/Quota-Board.pdf',
     covers: [
       {

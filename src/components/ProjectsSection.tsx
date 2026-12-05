@@ -370,13 +370,17 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
               </button>
             </div>
 
-            {project.pdfUrl && (
+            {(project.readerUrl || project.pdfUrl) && (
               <a
                 className="work-viewer-file-link work-viewer-new-tab"
-                href={`${project.pdfUrl}#page=${selected + 1}`}
+                href={
+                  project.readerUrl
+                    ? `${project.readerUrl}#slide-${selected + 1}`
+                    : `${project.pdfUrl}#page=${selected + 1}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`新窗口查看 ${project.title} PDF 第 ${selected + 1} 页`}
+                aria-label={`新窗口查看 ${project.title} 完整网页版第 ${selected + 1} 页`}
               >
                 <ExternalLink size={16} aria-hidden="true" />
                 新窗口查看

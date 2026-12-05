@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c0c0c" />
+    <meta
+      name="description"
+      content="Quota Board 多账号 AI 额度看板 — 16 页完整产品与交互设计复盘（June · UI/UX Designer & Engineer）。"
+    />
+    <title>Quota Board — 完整案例复盘 · June</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../images/favicon-64.png" />
+    <link rel="preload" href="../../images/quota-v2-cover.png" as="image" fetchpriority="high" />
+    <style>
+      @font-face {
+        font-family: 'Kanit';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('../../fonts/kanit-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Kanit';
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url('../../fonts/kanit-500.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Kanit';
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url('../../fonts/kanit-700.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Kanit';
+        font-style: normal;
+        font-weight: 900;
+        font-display: swap;
+        src: url('../../fonts/kanit-900.woff2') format('woff2');
+      }
+
+      :root {
+        --ink: #0c0c0c;
+        --surface: #141418;
+        --silver: #d7e2ea;
+        --muted: rgba(215, 226, 234, 0.58);
+        --subtle: rgba(215, 226, 234, 0.38);
+        --border: rgba(215, 226, 234, 0.13);
+        --bar-h: 58px;
+        --topbar-offset: 58px;
+        color-scheme: dark;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--ink);
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--ink);
+        color: var(--silver);
+        font-family: 'Kanit', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Top sticky bar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        border-bottom: 1px solid var(--border);
+        background: rgba(12, 12, 14, 0.84);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+      }
+
+      .topbar-progress {
+        position: absolute;
+        left: 0;
+        bottom: -1px;
+        height: 2px;
+        width: 100%;
+        transform-origin: left center;
+        transform: scaleX(0);
+        background: linear-gradient(90deg, #165dff 0%, #9333ea 58%, #ea580c 100%);
+        pointer-events: none;
+        transition: transform 0.12s linear;
+      }
+
+      .topbar-inner {
+        max-width: 1440px;
+        min-height: var(--bar-h);
+        margin: 0 auto;
+        padding: 10px clamp(14px, 2.5vw, 28px);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 18px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+
+      .brand-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(215, 226, 234, 0.2);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--silver);
+        font-size: 0.8rem;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      }
+
+      .brand-back:hover {
+        background: rgba(215, 226, 234, 0.12);
+        border-color: rgba(215, 226, 234, 0.48);
+        color: #ffffff;
+      }
+
+      .title-stack {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .title-stack h1 {
+        margin: 0;
+        font-size: 1.02rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+
+      .title-meta {
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .action-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(215, 226, 234, 0.22);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--silver);
+        font-size: 0.78rem;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
+      }
+
+      .action-pill:hover {
+        background: rgba(215, 226, 234, 0.12);
+        border-color: rgba(215, 226, 234, 0.5);
+        color: #ffffff;
+        transform: translateY(-1px);
+      }
+
+      .action-pill--primary {
+        border-color: rgba(215, 226, 234, 0.42);
+        background: linear-gradient(123deg, #2b0636 0%, #7621b0 52%, #be4c00 100%);
+        color: #ffffff;
+      }
+
+      .action-pill--primary:hover {
+        border-color: #ffffff;
+        filter: brightness(1.08);
+      }
+
+      /* Centered editorial shell: left frameless TOC + horizontally centered slide stream */
+      .reader-shell {
+        max-width: 1680px;
+        margin: 0 auto;
+        padding: 24px clamp(14px, 2.5vw, 32px) 64px;
+        display: grid;
+        grid-template-columns: minmax(184px, 1fr) minmax(0, min(1120px, 100%)) minmax(184px, 1fr);
+        align-items: start;
+        gap: clamp(18px, 2.2vw, 36px);
+      }
+
+      /* Sticky left frameless vertical line TOC */
+      .toc-rail {
+        grid-column: 1;
+        justify-self: end;
+        width: min(196px, 100%);
+        position: sticky;
+        top: calc(var(--topbar-offset) + 32px);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 4px 0;
+        background: transparent;
+      }
+
+      .toc-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding-left: 16px;
+      }
+
+      .toc-kicker {
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: rgba(215, 226, 234, 0.34);
+      }
+
+      .slide-counter {
+        font-size: 0.76rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.08em;
+        color: rgba(215, 226, 234, 0.72);
+      }
+
+      .toc-nav {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-left: 16px;
+      }
+
+      /* Continuous top-to-bottom vertical spine */
+      .toc-nav::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 6px;
+        bottom: 6px;
+        width: 1.5px;
+        border-radius: 999px;
+        background: rgba(215, 226, 234, 0.14);
+        pointer-events: none;
+      }
+
+      /* Subtle illuminated trail from top down to current position */
+      .toc-trail {
+        position: absolute;
+        left: 0;
+        top: 6px;
+        width: 1.5px;
+        height: 24px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(96, 165, 250, 0.18), rgba(168, 85, 247, 0.42));
+        pointer-events: none;
+        transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      /* Luminous highlight segment gliding along the single line */
+      .toc-glow {
+        position: absolute;
+        left: -0.5px;
+        top: 0;
+        width: 2.5px;
+        height: 22px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #60a5fa 0%, #ffffff 48%, #c084fc 100%);
+        box-shadow:
+          0 0 10px rgba(96, 165, 250, 0.8),
+          0 0 22px rgba(168, 85, 247, 0.46);
+        pointer-events: none;
+        transform: translateY(6px);
+        transition:
+          transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+          height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .toc-link {
+        position: relative;
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding: 7px 0;
+        color: rgba(215, 226, 234, 0.42);
+        font-size: 0.82rem;
+        font-weight: 500;
+        text-decoration: none;
+        transition: color 0.22s ease, text-shadow 0.25s ease;
+      }
+
+      .toc-link:hover {
+        color: rgba(255, 255, 255, 0.82);
+      }
+
+      .toc-link.is-active {
+        color: #ffffff;
+        text-shadow: 0 0 18px rgba(147, 197, 253, 0.34);
+      }
+
+      .toc-range {
+        font-size: 0.7rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: rgba(215, 226, 234, 0.28);
+        min-width: 34px;
+        transition: color 0.22s ease;
+      }
+
+      .toc-link:hover .toc-range {
+        color: rgba(215, 226, 234, 0.56);
+      }
+
+      .toc-link.is-active .toc-range {
+        color: rgba(147, 197, 253, 0.88);
+      }
+
+      .toc-top-btn {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        gap: 5px;
+        padding: 4px 0 4px 16px;
+        color: rgba(215, 226, 234, 0.36);
+        font-size: 0.74rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        transition: color 0.2s ease;
+      }
+
+      .toc-top-btn:hover {
+        color: #ffffff;
+      }
+
+      /* Vertical 16-slide editorial stream */
+      .deck {
+        grid-column: 2;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(24px, 3.2vw, 42px);
+      }
+
+      .slide {
+        margin: 0;
+        scroll-margin-top: calc(var(--topbar-offset) + 22px);
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .slide-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: clamp(14px, 1.6vw, 22px);
+        overflow: hidden;
+        border: 1px solid rgba(215, 226, 234, 0.14);
+        background: linear-gradient(120deg, #14161c 0%, #1d212b 45%, #14161c 100%);
+        background-size: 220% 100%;
+        box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.85);
+      }
+
+      .slide-frame img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity 0.32s ease;
+      }
+
+      .slide-frame img.is-loaded {
+        opacity: 1;
+      }
+
+      .slide-caption {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 0 6px;
+        font-size: 0.82rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .slide-index {
+        flex: none;
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        font-variant-numeric: tabular-nums;
+        color: var(--subtle);
+      }
+
+      /* Minimal quiet colophon after Merci */
+      .deck-end {
+        margin-top: 12px;
+        padding-top: 20px;
+        border-top: 1px solid rgba(215, 226, 234, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 0.78rem;
+        color: var(--subtle);
+      }
+
+      .deck-end a {
+        color: var(--muted);
+        text-decoration: none;
+        transition: color 0.2s ease;
+      }
+
+      .deck-end a:hover {
+        color: #ffffff;
+      }
+
+      @media (max-width: 1280px) and (min-width: 1081px) {
+        .reader-shell {
+          grid-template-columns: 192px minmax(0, 1fr);
+        }
+
+        .toc-rail {
+          justify-self: start;
+          width: 192px;
+        }
+      }
+
+      /* Tablet & Mobile: frameless sticky horizontal hairline strip under topbar */
+      @media (max-width: 1080px) {
+        .reader-shell {
+          grid-template-columns: minmax(0, 1fr);
+          padding-top: 0;
+          gap: 14px;
+        }
+
+        .toc-rail {
+          grid-column: 1;
+          justify-self: stretch;
+          width: auto;
+          position: sticky;
+          top: var(--topbar-offset);
+          z-index: 30;
+          flex-direction: row;
+          align-items: center;
+          gap: 14px;
+          margin-inline: calc(-1 * clamp(14px, 2.5vw, 28px));
+          padding: 0 clamp(14px, 2.5vw, 28px);
+          background: rgba(12, 12, 14, 0.88);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-bottom: 1px solid rgba(215, 226, 234, 0.1);
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+
+        .toc-rail::-webkit-scrollbar {
+          display: none;
+        }
+
+        .toc-head {
+          padding: 10px 12px 10px 0;
+          border-right: 1px solid rgba(215, 226, 234, 0.1);
+          flex: none;
+        }
+
+        .toc-kicker,
+        .toc-top-btn,
+        .toc-nav::before,
+        .toc-trail,
+        .toc-glow {
+          display: none;
+        }
+
+        .toc-nav {
+          flex-direction: row;
+          align-items: center;
+          gap: 18px;
+          padding-left: 0;
+          flex: none;
+        }
+
+        .toc-link {
+          padding: 10px 0;
+          white-space: nowrap;
+          font-size: 0.76rem;
+        }
+
+        .toc-link::after {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          height: 2px;
+          border-radius: 999px;
+          background: transparent;
+          transition: background-color 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .toc-link.is-active::after {
+          background: linear-gradient(90deg, #60a5fa, #ffffff, #c084fc);
+          box-shadow: 0 0 10px rgba(96, 165, 250, 0.75);
+        }
+
+        .toc-range {
+          min-width: auto;
+        }
+
+        .deck {
+          grid-column: 1;
+        }
+
+        .slide {
+          scroll-margin-top: calc(var(--topbar-offset) + 54px);
+        }
+      }
+
+      @media (max-width: 767px) {
+        .topbar-inner {
+          min-height: 46px;
+          flex-wrap: nowrap;
+          gap: 8px;
+          padding: 8px 12px;
+        }
+
+        .topbar-left {
+          gap: 8px;
+        }
+
+        .title-stack h1 {
+          font-size: 0.92rem;
+        }
+
+        .title-meta {
+          display: none;
+        }
+
+        .topbar-actions {
+          gap: 6px;
+        }
+
+        .action-pill {
+          padding: 0 10px;
+          font-size: 0.72rem;
+          height: 30px;
+        }
+
+        .brand-back {
+          padding: 0 10px;
+          height: 30px;
+          font-size: 0.74rem;
+        }
+
+        .slide-caption {
+          font-size: 0.78rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .slide-frame img,
+        .topbar-progress,
+        .toc-glow,
+        .toc-trail {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a class="brand-back" href="../../#projects">← 返回主站</a>
+          <div class="title-stack">
+            <h1>Quota Board</h1>
+            <span class="title-meta">Desktop Tool · UI/UX · 2026</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <a class="action-pill" href="./Quota-Board.pdf" download="Quota-Board.pdf">下载 PDF</a>
+          <a
+            class="action-pill action-pill--primary"
+            href="../../quota/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            查看发布页 ↗
+          </a>
+        </div>
+      </div>
+      <div class="topbar-progress" id="scrollProgress" aria-hidden="true"></div>
+    </header>
+
+    <div class="reader-shell">
+      <aside class="toc-rail" aria-label="章节目录">
+        <div class="toc-head">
+          <span class="toc-kicker">INDEX</span>
+          <span class="slide-counter" id="slideCounter" aria-live="polite">01 / 16</span>
+        </div>
+
+        <nav class="toc-nav" aria-label="章节跳转">
+          <span class="toc-trail" id="tocTrail" aria-hidden="true"></span>
+          <span class="toc-glow" id="tocGlow" aria-hidden="true"></span>
+          <a class="toc-link is-active" href="#slide-1" data-range="1-3">
+            <span class="toc-range">01–03</span>
+            <span>背景与解法</span>
+          </a>
+          <a class="toc-link" href="#slide-4" data-range="4-9">
+            <span class="toc-range">04–09</span>
+            <span>核心挑战</span>
+          </a>
+          <a class="toc-link" href="#slide-10" data-range="10-10">
+            <span class="toc-range">10</span>
+            <span>项目复盘</span>
+          </a>
+          <a class="toc-link" href="#slide-11" data-range="11-15">
+            <span class="toc-range">11–15</span>
+            <span>关于 Vibe Coding</span>
+          </a>
+          <a class="toc-link" href="#slide-16" data-range="16-16">
+            <span class="toc-range">16</span>
+            <span>致谢 · Merci</span>
+          </a>
+        </nav>
+
+        <a class="toc-top-btn" href="#slide-1">回到顶部 ↑</a>
+      </aside>
+
+      <main class="deck" aria-label="Quota Board 16 页完整展示">
+        <figure class="slide" id="slide-1" data-slide="1">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-cover.png"
+              alt="Quota Board V2 终稿主封面 — 电光蓝视觉、应用图标、三层信息层级与 MacBook Pro"
+              width="1920"
+              height="1080"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>主视觉封面 · 为多账号、多平台 AI 使用提供一个轻量桌面入口</span>
+            <span class="slide-index">01 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-2" data-slide="2">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-pain.png"
+              alt="Quota Board V2 发现的问题与用户痛点页 — 查额度、换账号、换平台三大打断时刻"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>发现的问题与用户痛点 · 查额度、换账号、换平台三大高频打断场景</span>
+            <span class="slide-index">02 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-3" data-slide="3">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-solution.png"
+              alt="Quota Board V2 我们的解决方式页 — 集成主流平台、双击切换账号、拖动共享会话"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>我们的解决方式 · 集成主流平台、双击切换账号、拖动共享会话</span>
+            <span class="slide-index">03 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-4" data-slide="4">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-challenges.webp"
+              alt="问题与解决方案章节扉页"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>问题与解决方案</span>
+            <span class="slide-index">04 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-5" data-slide="5">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-entry.png"
+              alt="Quota Board V2 Challenge 01 — 从桌面常驻悬浮球改用系统菜单栏 / 托盘"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>Challenge 01 · 入口设计迭代：从遮挡内容的桌面悬浮球收敛至菜单栏 / 托盘</span>
+            <span class="slide-index">05 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-6" data-slide="6">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-architecture.png"
+              alt="Quota Board V2 Challenge 02 — 总览、账号详情、设置三层界面结构"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>Challenge 02 · 框架设计：遵循安静技术，按查看频次拆分为总览 / 账号详情 / 设置三层</span>
+            <span class="slide-index">06 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-7" data-slide="7">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-race.png"
+              alt="Quota Board V2 Challenge 03-1 — 异步竞态防护与写入前二次校验账号有效性"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>Challenge 03 · 工程边界攻坚：异步竞态防护与写入前二次校验</span>
+            <span class="slide-index">07 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-8" data-slide="8">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-cache.webp"
+              alt="缓存一致性设计，保留上次有效的额度和采集时间"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>Challenge 03-2 · 缓存一致性</span>
+            <span class="slide-index">08 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-9" data-slide="9">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-lifecycle.webp"
+              alt="应用生命周期设计，区分收起面板、后台刷新与退出"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>Challenge 03-3 · 应用生命周期</span>
+            <span class="slide-index">09 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-10" data-slide="10">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-outcome.png"
+              alt="Quota Board V2 项目复盘与下一步计划 — AI 协作方法沉淀与多端路线图"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>项目复盘与下一步计划 · 沉淀可复用的 AI 协作方法与多端演进路线</span>
+            <span class="slide-index">10 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-11" data-slide="11">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-vibe.webp"
+              alt="关于 Vibe Coding 的章节扉页"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>关于 Vibe Coding</span>
+            <span class="slide-index">11 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-12" data-slide="12">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-changes.webp"
+              alt="Vibe Coding 观察：我看到的变化"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>我看到的变化</span>
+            <span class="slide-index">12 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-13" data-slide="13">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-understanding.webp"
+              alt="Vibe Coding 观察：我如何理解它"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>我如何理解它</span>
+            <span class="slide-index">13 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-14" data-slide="14">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-positioning.png"
+              alt="Quota Board V2 关于 Vibe Coding — 设计开发者（Design Engineering）定位与专业价值"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>关于 Vibe Coding · 设计开发者（Design Engineering）的定位与交付闭环</span>
+            <span class="slide-index">14 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-15" data-slide="15">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-action.webp"
+              alt="Vibe Coding 实践计划：我会如何行动"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>我会如何行动</span>
+            <span class="slide-index">15 / 16</span>
+          </figcaption>
+        </figure>
+
+        <figure class="slide" id="slide-16" data-slide="16">
+          <div class="slide-frame">
+            <img
+              src="../../images/quota-v2-closing.png"
+              alt="Quota Board V2 封底致谢页 — All usage, at a glimpse. Merci"
+              width="1920"
+              height="1080"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="slide-caption">
+            <span>封底致谢 · All usage, at a glimpse. — Merci（感谢观看）</span>
+            <span class="slide-index">16 / 16</span>
+          </figcaption>
+        </figure>
+
+        <footer class="deck-end">
+          <span>© 2026 June · Quota Board Case Study</span>
+          <a href="#slide-1">回到顶部 ↑</a>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (() => {
+        const imgs = document.querySelectorAll('.slide-frame img')
+        imgs.forEach((img) => {
+          if (img.complete && img.naturalWidth > 0) {
+            img.classList.add('is-loaded')
+          } else {
+            img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true })
+            img.addEventListener('error', () => img.classList.add('is-loaded'), { once: true })
+          }
+        })
+
+        const topbarEl = document.querySelector('.topbar')
+        const tocRailEl = document.querySelector('.toc-rail')
+        const syncBarHeight = () => {
+          if (!topbarEl) return
+          const h = Math.ceil(topbarEl.getBoundingClientRect().height)
+          if (h > 0) document.documentElement.style.setProperty('--topbar-offset', `${h}px`)
+        }
+        syncBarHeight()
+        if (topbarEl && 'ResizeObserver' in window) {
+          new ResizeObserver(syncBarHeight).observe(topbarEl)
+        }
+
+        const getStickyTopHeight = () => {
+          const barH = topbarEl ? topbarEl.getBoundingClientRect().height : 58
+          if (window.innerWidth <= 1080 && tocRailEl) {
+            return barH + tocRailEl.getBoundingClientRect().height
+          }
+          return barH
+        }
+
+        const counterEl = document.getElementById('slideCounter')
+        const progressEl = document.getElementById('scrollProgress')
+        const tocGlowEl = document.getElementById('tocGlow')
+        const tocTrailEl = document.getElementById('tocTrail')
+        const tocLinks = Array.from(document.querySelectorAll('.toc-link'))
+        const slides = Array.from(document.querySelectorAll('.slide'))
+
+        const syncSpineGlow = (activeLink) => {
+          if (!activeLink || !tocGlowEl || !tocTrailEl) return
+          const top = activeLink.offsetTop + 6
+          const height = Math.max(18, activeLink.offsetHeight - 12)
+          tocGlowEl.style.transform = `translateY(${top}px)`
+          tocGlowEl.style.height = `${height}px`
+          tocTrailEl.style.height = `${Math.max(0, top + height - 6)}px`
+        }
+
+        const setActiveSlide = (slideNum) => {
+          if (counterEl) {
+            counterEl.textContent = `${String(slideNum).padStart(2, '0')} / ${slides.length}`
+          }
+          let activeLink = tocLinks[0]
+          tocLinks.forEach((link) => {
+            const [start, end] = (link.dataset.range || '1-1').split('-').map(Number)
+            const active = slideNum >= start && slideNum <= end
+            link.classList.toggle('is-active', active)
+            if (active) activeLink = link
+          })
+          syncSpineGlow(activeLink)
+        }
+
+        const scrollToSlide = (targetEl, instant = false) => {
+          if (!targetEl) return
+          const slideNum = Number(targetEl.getAttribute('data-slide') || '1')
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+          let targetY
+          if (slideNum <= 1) {
+            targetY = 0
+          } else if (slideNum >= slides.length) {
+            targetY = maxScroll
+          } else {
+            const stickyTop = getStickyTopHeight()
+            const availableH = Math.max(200, window.innerHeight - stickyTop)
+            const rect = targetEl.getBoundingClientRect()
+            const slideTopDoc = rect.top + window.scrollY
+            const slideHeight = rect.height
+            targetY =
+              slideHeight < availableH
+                ? slideTopDoc - stickyTop - (availableH - slideHeight) / 2
+                : slideTopDoc - stickyTop - 16
+          }
+
+          const clampedY = Math.max(0, Math.min(maxScroll, Math.round(targetY)))
+          window.scrollTo({
+            top: clampedY,
+            behavior: instant || reduced ? 'auto' : 'smooth',
+          })
+        }
+
+        document.querySelectorAll('a[href^="#slide-"]').forEach((anchor) => {
+          anchor.addEventListener('click', (event) => {
+            const href = anchor.getAttribute('href')
+            if (!href) return
+            const target = document.querySelector(href)
+            if (!target) return
+            event.preventDefault()
+            if (history.replaceState) {
+              history.replaceState(null, '', href)
+            }
+            scrollToSlide(target, false)
+          })
+        })
+
+        const updateFromScroll = () => {
+          const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+          const y = window.scrollY
+          if (progressEl) {
+            const ratio = Math.min(1, Math.max(0, y / maxScroll))
+            progressEl.style.transform = `scaleX(${ratio.toFixed(4)})`
+          }
+
+          if (y <= 8) {
+            setActiveSlide(1)
+            return
+          }
+          if (y >= maxScroll - 8) {
+            setActiveSlide(slides.length)
+            return
+          }
+
+          const stickyTop = getStickyTopHeight()
+          const viewCenter = stickyTop + (window.innerHeight - stickyTop) * 0.5
+          let bestSlide = 1
+          let bestDist = Infinity
+          for (const slide of slides) {
+            const rect = slide.getBoundingClientRect()
+            const slideCenter = rect.top + rect.height * 0.5
+            const dist = Math.abs(slideCenter - viewCenter)
+            if (dist < bestDist) {
+              bestDist = dist
+              bestSlide = Number(slide.getAttribute('data-slide') || '1')
+            }
+          }
+          setActiveSlide(bestSlide)
+        }
+
+        let rafId = 0
+        const scheduleUpdate = () => {
+          if (!rafId) {
+            rafId = window.requestAnimationFrame(() => {
+              rafId = 0
+              updateFromScroll()
+            })
+          }
+        }
+
+        window.addEventListener('scroll', scheduleUpdate, { passive: true })
+        window.addEventListener('resize', scheduleUpdate, { passive: true })
+
+        if (window.location.hash && /^#slide-\d+$/.test(window.location.hash)) {
+          const initialTarget = document.querySelector(window.location.hash)
+          if (initialTarget) {
+            window.requestAnimationFrame(() => {
+              scrollToSlide(initialTarget, true)
+              updateFromScroll()
+            })
+          }
+        } else {
+          updateFromScroll()
+        }
+      })()
+    </script>
+  </body>
+</html>

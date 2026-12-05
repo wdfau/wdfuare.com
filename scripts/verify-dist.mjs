@@ -91,6 +91,7 @@ assertFile('images/portrait.webp')
 assertFile('images/favicon-64.png')
 assertFile('images/og-cover.jpg')
 assertFile('projects/quota-board/Quota-Board.pdf')
+checkHtmlReferences('projects/quota-board/index.html', 'Quota Board')
 
 // 2. Resume assets (PDF + PNG required; editable .docx must not be published)
 const resumePdfPath = assertFile('resume/June-Resume.pdf')
