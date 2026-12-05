@@ -1,0 +1,113 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const projectRoot = path.resolve(__dirname, '..')
+const distDir = path.join(projectRoot, 'dist')
+
+const errors = []
+
+function assertFile(relPath) {
+  const full = path.join(distDir, relPath)
+  if (!fs.existsSync(full)) {
+    errors.push(`Missing file: dist/${relPath}`)
+    return null
+  }
+  const stat = fs.statSync(full)
+  if (!stat.isFile() || stat.size === 0) {
+    errors.push(`Empty or non-file: dist/${relPath}`)
+    return null
+  }
+  return full
+}
+
+function checkHtmlReferences(relHtmlPath, expectedTitleHint) {
+  const full = assertFile(relHtmlPath)
+  if (!full) return
+  const html = fs.readFileSync(full, 'utf8')
+  const titleMatch = html.match(/<title>([^<]+)<\/title>/i)
+  if (!titleMatch || !titleMatch[1].trim()) {
+    errors.push(`Missing or empty <title> in dist/${relHtmlPath}`)
+  } else if (expectedTitleHint && !titleMatch[1].toLowerCase().includes(expectedTitleHint.toLowerCase())) {
+    errors.push(`Unexpected <title> in dist/${relHtmlPath}: "${titleMatch[1]}" (expected "${expectedTitleHint}")`)
+  }
+
+  // Verify every local relative script/link/img reference resolves inside dist/
+  const baseDir = path.dirname(full)
+  const attrRe = /<(?:script|link|img)\b[^>]*(?:src|href)="([^"]+)"/gi
+  let match
+  while ((match = attrRe.exec(html)) !== null) {
+    const rawRef = match[1].trim()
+    if (
+      !rawRef ||
+      rawRef.startsWith('http://') ||
+      rawRef.startsWith('https://') ||
+      rawRef.startsWith('data:') ||
+      rawRef.startsWith('#') ||
+      rawRef.startsWith('mailto:')
+    ) {
+      continue
+    }
+    const cleanRef = rawRef.split(/[?#]/)[0]
+    const resolved = cleanRef.startsWith('/')
+      ? path.join(distDir, cleanRef.slice(1))
+      : path.resolve(baseDir, cleanRef)
+
+    if (!resolved.startsWith(distDir) || !fs.existsSync(resolved)) {
+      errors.push(`Broken reference "${rawRef}" inside dist/${relHtmlPath}`)
+    }
+  }
+}
+
+// 1. Core main-site & GitHub Pages deliverables
+checkHtmlReferences('index.html', 'June')
+const cnamePath = assertFile('CNAME')
+if (cnamePath && fs.readFileSync(cnamePath, 'utf8').trim() !== 'wdfuare.com') {
+  errors.push(`Unexpected dist/CNAME value: ${fs.readFileSync(cnamePath, 'utf8').trim()}`)
+}
+if (!fs.existsSync(path.join(distDir, '.nojekyll'))) {
+  errors.push('Missing dist/.nojekyll')
+}
+assertFile('images/portrait.webp')
+assertFile('images/quota-v2-cover.png')
+
+// 2. Preserved /quota/ sub-site
+checkHtmlReferences('quota/index.html', 'Quota Board')
+
+// 3. Shared Three.js & all 7 interactive labs
+assertFile('lab/shared/three-r128.min.js')
+const LABS = [
+  ['lab/01/index.html', 'SOLAR SYSTEM'],
+  ['lab/02/index.html', 'ENGINE'],
+  ['lab/03/index.html', 'Agora'],
+  ['lab/04/index.html', 'Noise Watch'],
+  ['lab/05/index.html', 'PHOS'],
+  ['lab/06/index.html', 'HEPHAESTUS'],
+  ['lab/07/index.html', 'Pet Archive'],
+]
+for (const [entry, titleHint] of LABS) {
+  checkHtmlReferences(entry, titleHint)
+}
+
+// 4. All 14 marquee posters + 8 WebGL video loops
+for (const id of [
+  'lab-01-a', 'lab-01-b', 'lab-02-a', 'lab-02-b',
+  'lab-03-a', 'lab-03-b', 'lab-04-a', 'lab-04-b',
+]) {
+  assertFile(`marquee/${id}.webp`)
+  assertFile(`marquee/${id}.mp4`)
+}
+for (const id of [
+  'lab-05-a', 'lab-05-b', 'lab-06-a', 'lab-06-b', 'lab-07-a', 'lab-07-b',
+]) {
+  assertFile(`marquee/${id}.webp`)
+}
+
+if (errors.length > 0) {
+  console.error('[verify-dist] FAILED with', errors.length, 'issue(s):')
+  for (const err of errors) console.error('  -', err)
+  process.exit(1)
+}
+
+console.log('[verify-dist] PASS — Verified main site, CNAME, /quota/, shared Three.js, 7/7 labs, and 22 marquee assets.')

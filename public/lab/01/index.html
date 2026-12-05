@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('color-scheme');
+      document.querySelector('meta[name="color-scheme"]').content =
+        saved === 'light' || saved === 'dark' ? saved : 'dark';
+    } catch {}
+  </script>
+  <title>SOLAR SYSTEM — 2027.01.01</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <aside class="spine" aria-label="Document reference">
+    <div class="spine-text">ORBITAL MECHANICS // REF.2027.A</div>
+  </aside>
+
+  <header class="header">
+    <div class="logo-group">
+      <span class="big-number" aria-hidden="true">01</span>
+      <h1 class="site-heading">
+        <button type="button" class="pill" id="home-btn" aria-label="Solar System — reset overview camera">
+          Solar System
+        </button>
+      </h1>
+      <div class="header-meta">
+        <span class="dept-label">EDUCATION DEPT.</span>
+        <button type="button" class="epoch-btn" id="epoch-btn" title="Click to reset planetary positions to Jan 1, 2027">
+          <span class="epoch-prefix">EPOCH</span>
+          <time id="sim-date" datetime="2027-01-01">2027.01.01</time>
+        </button>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="pill theme-btn" id="theme-btn">
+        <span class="theme-label-to-dark">Dark Mode</span>
+        <span class="theme-label-to-light">Light Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="canvas-container" aria-label="Interactive 3D Solar System simulation">
+    <div id="labels-layer" aria-hidden="true"></div>
+    <p class="interaction-hint" id="interaction-hint">
+      DRAG TO ORBIT &middot; SCROLL TO ZOOM &middot; CLICK ANY BODY OR ORBIT TO INSPECT
+    </p>
+  </main>
+
+  <aside id="info-panel" class="info-card" aria-labelledby="p-name" inert>
+    <div class="starburst" aria-hidden="true"><span>TOP<br>SEC.</span></div>
+    <div class="card-inner">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-title-row">
+            <span class="planet-swatch" id="p-swatch" aria-hidden="true"></span>
+            <h2 class="card-title" id="p-name">EARTH</h2>
+          </div>
+          <span class="card-id" id="p-id">OBJECT ID: 003-E</span>
+        </div>
+        <button type="button" id="close-btn" aria-label="Close celestial body details">&times;</button>
+      </div>
+
+      <p class="card-body" id="p-desc">
+        Our home planet. The only world we know that supports life, with liquid water oceans covering 70%.
+      </p>
+
+      <p class="motion-note" id="p-motion">
+        Spins once every 24 hours on a 23.4&deg; tilt while the Moon completes one orbit around Earth every 27.3 days.
+      </p>
+
+      <div class="stat-grid">
+        <div class="stat-item">
+          <div class="stat-label">Diameter</div>
+          <div class="stat-val" id="p-diam">12,742 KM</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Day Length</div>
+          <div class="stat-val" id="p-day">24 HOURS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Orbit Period</div>
+          <div class="stat-val" id="p-orb">365.2 DAYS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Temp</div>
+          <div class="stat-val" id="p-temp">15&deg;C</div>
+        </div>
+      </div>
+
+      <div class="card-footer">
+        <div class="telemetry-row">
+          <span class="telemetry-item">TILT: <strong id="p-tilt">23.4&deg;</strong></span>
+          <span class="telemetry-item">LON: <strong id="p-lon">100.0&deg;</strong></span>
+        </div>
+        <button type="button" class="overview-btn" id="overview-btn">Overview</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="bottom-dock">
+    <nav class="nav-list" id="nav-list" aria-label="Celestial bodies">
+      <button type="button" class="nav-item" data-index="0" aria-pressed="false">SUN</button>
+      <button type="button" class="nav-item" data-index="1" aria-pressed="false">MERCURY</button>
+      <button type="button" class="nav-item" data-index="2" aria-pressed="false">VENUS</button>
+      <button type="button" class="nav-item" data-index="3" aria-pressed="false">EARTH</button>
+      <button type="button" class="nav-item" data-index="4" aria-pressed="false">MOON</button>
+      <button type="button" class="nav-item" data-index="5" aria-pressed="false">MARS</button>
+      <button type="button" class="nav-item" data-index="6" aria-pressed="false">JUPITER</button>
+      <button type="button" class="nav-item" data-index="7" aria-pressed="false">SATURN</button>
+      <button type="button" class="nav-item" data-index="8" aria-pressed="false">URANUS</button>
+      <button type="button" class="nav-item" data-index="9" aria-pressed="false">NEPTUNE</button>
+    </nav>
+
+    <div class="speed-control" role="group" aria-label="Orbital speed controls">
+      <button type="button" class="speed-btn play-btn" id="play-pause-btn" aria-label="Pause orbital motion" aria-pressed="false" title="Pause / Resume (Space)">
+        <svg class="icon-pause" aria-hidden="true" viewBox="0 0 12 12" width="11" height="11" fill="currentColor">
+          <rect x="2" y="1.5" width="3" height="9"></rect>
+          <rect x="7" y="1.5" width="3" height="9"></rect>
+        </svg>
+        <svg class="icon-play" aria-hidden="true" viewBox="0 0 12 12" width="11" height="11" fill="currentColor">
+          <polygon points="2.5,1.5 10.5,6 2.5,10.5"></polygon>
+        </svg>
+      </button>
+      <label for="speed-slider" class="speed-label">Speed</label>
+      <button type="button" class="speed-btn" id="speed-dec" aria-label="Decrease speed">&minus;</button>
+      <input
+        type="range"
+        id="speed-slider"
+        min="0"
+        max="100"
+        step="1"
+        value="22"
+        aria-valuetext="1.0 days per second"
+      >
+      <button type="button" class="speed-btn" id="speed-inc" aria-label="Increase speed">+</button>
+      <output class="speed-value" id="speed-value" for="speed-slider">1.0 days / sec</output>
+    </div>
+  </div>
+
+  <div class="visually-hidden" id="live-status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="../shared/three-r128.min.js"></script>
+  <script src="./textures.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

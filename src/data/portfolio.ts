@@ -31,6 +31,18 @@ export interface DecorationItem {
   sheenTint: string
 }
 
+export interface MarqueeLabItem {
+  id: string
+  labNumber: string
+  title: string
+  variant: string
+  styleTag: string
+  summary: string
+  poster: string
+  video?: string
+  labUrl: string
+}
+
 export interface CapabilityItem {
   number: string
   name: string
@@ -82,7 +94,7 @@ export const RESUME_PROFILE = {
   tools: 'Figma · Blender',
   techStack: 'React / TypeScript · Three.js · CSS Motion',
   summary:
-    '热爱 Vibe Coding 与前沿探索的 UI/UX 设计师与工程师，擅长根据产品诉求自由切换设计风格，借助 AI 快速打通从构想到可运行原型的完整流程。',
+    '不局限在单一角色的 UI/UX 设计师与工程师，擅长根据产品诉求自由切换设计风格，并借助 AI 快速打通从产品定义、视觉交互到可运行原型的完整流程。',
   highlights: [
     {
       label: '教育背景',
@@ -118,7 +130,7 @@ export const RESUME_PROFILE = {
 } as const
 
 export const HERO_PORTRAIT = {
-  src: './images/portrait.png',
+  src: './images/portrait.webp',
   alt: "June's UI/UX Designer & Engineer 3D portrait",
   width: 793,
   height: 922,
@@ -132,7 +144,7 @@ export const NAV_LINKS: NavLinkItem[] = [
 ]
 
 export const ABOUT_TEXT =
-  '我热爱 Vibe Coding，对新技术与未知领域有着极强的探索欲。平时喜欢用 AI 快速搭建能真实交互的原型，把脑海里的想法直接变成可触摸的产品。我不想把自己局限在单一角色里——正朝着从产品定义、视觉交互到代码落地的「超级个体」进发，享受一个人打通全流程的创造快感。'
+  '我不想把自己局限在单一角色里——正朝着从产品定义、视觉交互到代码落地的「超级个体」进发。我对新技术与未知领域有着极强的探索欲，平时喜欢用 AI 快速搭建能真实交互的原型，把脑海里的想法直接变成可触摸的产品，享受一个人打通全流程的创造快感。'
 
 export const ABOUT_DECORATIONS: DecorationItem[] = [
   {
@@ -201,31 +213,158 @@ export const ABOUT_DECORATIONS: DecorationItem[] = [
   },
 ]
 
-export const MARQUEE_ROWS: string[][] = [
+export const MARQUEE_LAB_ROWS: MarqueeLabItem[][] = [
   [
-    'Space Voyage',
-    'Codenest',
-    'Vex Ventures',
-    'Stellar AI II',
-    'Asme',
-    'Transform Data',
-    'Vitara',
-    'Terra',
-    'Skyelite',
-    'Aethera',
-    'Designpro',
+    {
+      id: 'lab-03-a',
+      labNumber: '03',
+      title: 'AGORA',
+      variant: 'DAY · Fluid Shader',
+      styleTag: 'WebGL Fluid Grid',
+      summary: '瑞士 12 列网格 × Three.js 流体胶片噪点着色器登录入口（支持 DAY / NIGHT 主题切换与交互表单校验）',
+      poster: './marquee/lab-03-a.webp',
+      video: './marquee/lab-03-a.mp4',
+      labUrl: './lab/03/index.html',
+    },
+    {
+      id: 'lab-01-a',
+      labNumber: '01',
+      title: 'Solar System',
+      variant: 'Light · Swiss Orbital',
+      styleTag: 'Swiss Editorial 3D',
+      summary: '2027 历元真实行星排布的 3D 太阳系轨道力学模拟，支持点击天体聚焦与公转速控',
+      poster: './marquee/lab-01-a.webp',
+      video: './marquee/lab-01-a.mp4',
+      labUrl: './lab/01/index.html',
+    },
+    {
+      id: 'lab-04-b',
+      labNumber: '04',
+      title: 'Noise Watch',
+      variant: 'Dark · Acoustic Aura',
+      styleTag: 'Organic Petal Shader',
+      summary: '4 层嵌套 Three.js 有机花瓣声学监测仪，支持实时麦克风 FFT 分析与深浅色平滑切换',
+      poster: './marquee/lab-04-b.webp',
+      video: './marquee/lab-04-b.mp4',
+      labUrl: './lab/04/index.html',
+    },
+    {
+      id: 'lab-07-a',
+      labNumber: '07',
+      title: 'The Pet Archive',
+      variant: 'Editorial Triptych',
+      styleTag: 'Tri-Color Editorial',
+      summary: '米白、青柠、雾蓝三联动物摄影档案，支持物种筛选、饲养员手记与收藏夹管理',
+      poster: './marquee/lab-07-a.webp',
+      labUrl: './lab/07/index.html',
+    },
+    {
+      id: 'lab-02-a',
+      labNumber: '02',
+      title: 'ENGINE / 2026',
+      variant: '3D Studio Cutaway',
+      styleTag: 'CAD Isometric 3D',
+      summary: '纯程序化建模的四冲程发动机等轴测剖切，支持 1C/I4/V6/Boxer 切换、手搓曲轴与合成声浪',
+      poster: './marquee/lab-02-a.webp',
+      video: './marquee/lab-02-a.mp4',
+      labUrl: './lab/02/index.html',
+    },
+    {
+      id: 'lab-01-b',
+      labNumber: '01',
+      title: 'Solar System',
+      variant: 'Dark · Saturn Inspect',
+      styleTag: 'Swiss Editorial 3D',
+      summary: '暗色轨道空间模式与土星环细节聚焦档案抽屉',
+      poster: './marquee/lab-01-b.webp',
+      video: './marquee/lab-01-b.mp4',
+      labUrl: './lab/01/index.html',
+    },
+    {
+      id: 'lab-06-a',
+      labNumber: '06',
+      title: 'HEPHAESTUS',
+      variant: 'Foundry Spec Sheet',
+      styleTag: 'Engineering Blueprint',
+      summary: '暖灰工程图纸与黑橙字标的 Agent 系统首页，内置可交互铁砧分解工作台与蓝图导出',
+      poster: './marquee/lab-06-a.webp',
+      labUrl: './lab/06/index.html',
+    },
   ],
   [
-    'Stellar AI',
-    'Xportfolio',
-    'Orbit Web3',
-    'Nexora',
-    'EVR Ventures',
-    'Planet Orbit',
-    'New Era',
-    'Wealth',
-    'Luminex',
-    'Celestial Renewal',
+    {
+      id: 'lab-05-a',
+      labNumber: '05',
+      title: 'PHOS / INDEX',
+      variant: 'Obsidian Ridge',
+      styleTag: 'Archival Photography',
+      summary: '暖纸色摄影地点坐标与光线窗口分析索引，支持多地点切换与器材搭配指南',
+      poster: './marquee/lab-05-a.webp',
+      labUrl: './lab/05/index.html',
+    },
+    {
+      id: 'lab-03-b',
+      labNumber: '03',
+      title: 'AGORA',
+      variant: 'NIGHT · Obsidian Ember',
+      styleTag: 'WebGL Fluid Grid',
+      summary: '曜石暗烬夜间模式 WebGL 流体着色器与极简网格登录体验',
+      poster: './marquee/lab-03-b.webp',
+      video: './marquee/lab-03-b.mp4',
+      labUrl: './lab/03/index.html',
+    },
+    {
+      id: 'lab-02-b',
+      labNumber: '02',
+      title: 'ENGINE / 2026',
+      variant: 'V6 Exploded Blueprint',
+      styleTag: 'CAD Isometric 3D',
+      summary: '60° V6 双缸排布 + LITE 建筑线稿蓝图模式与运行态 38% 爆炸拆解视图',
+      poster: './marquee/lab-02-b.webp',
+      video: './marquee/lab-02-b.mp4',
+      labUrl: './lab/02/index.html',
+    },
+    {
+      id: 'lab-04-a',
+      labNumber: '04',
+      title: 'Noise Watch',
+      variant: 'Light · Petal Aura',
+      styleTag: 'Organic Petal Shader',
+      summary: '纯白通透光晕模式的实时声源分类监控与动态 3D 有机花瓣',
+      poster: './marquee/lab-04-a.webp',
+      video: './marquee/lab-04-a.mp4',
+      labUrl: './lab/04/index.html',
+    },
+    {
+      id: 'lab-06-b',
+      labNumber: '06',
+      title: 'HEPHAESTUS',
+      variant: 'Anvil Workbench',
+      styleTag: 'Engineering Blueprint',
+      summary: '可一键切换装配/爆炸状态的等轴测铁砧工程图与 Agent 项目配置工作台',
+      poster: './marquee/lab-06-b.webp',
+      labUrl: './lab/06/index.html',
+    },
+    {
+      id: 'lab-05-b',
+      labNumber: '05',
+      title: 'PHOS / INDEX',
+      variant: 'Harbor District IV',
+      styleTag: 'Archival Photography',
+      summary: '工业粗野主义机位坐标切换与大画幅光影条件分析视图',
+      poster: './marquee/lab-05-b.webp',
+      labUrl: './lab/05/index.html',
+    },
+    {
+      id: 'lab-07-b',
+      labNumber: '07',
+      title: 'The Pet Archive',
+      variant: 'Companion Registry',
+      styleTag: 'Tri-Color Editorial',
+      summary: '衬线编辑排版风格的动物领养档案检索列表与收藏状态管理',
+      poster: './marquee/lab-07-b.webp',
+      labUrl: './lab/07/index.html',
+    },
   ],
 ]
 

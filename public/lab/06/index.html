@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e5e2dc">
+  <meta name="description" content="Hephaestus, the autonomous neural blacksmith. Draft an agent blueprint at the Foundry Systems workbench.">
+  <title>HEPHAESTUS — Foundry Systems</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="drawing.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="sheet" id="sheet">
+    <div class="drawing-frame" aria-hidden="true"></div>
+    <header class="coordinates micro" aria-label="Archive coordinates">
+      <span>LAT: 37.7749</span>
+      <span>LONG: −122.4194</span>
+    </header>
+
+    <div class="masthead">
+      <section class="identity" aria-labelledby="wordmark">
+        <p class="imprint micro">FOUNDRY.SYSTEMS</p>
+        <h1 id="wordmark" aria-label="Hephaestus"><span>HEPHA</span><span>ESTUS</span></h1>
+        <p class="introduction"><span>The world’s first autonomous neural blacksmith.</span> Drafting complex agency through rigorous architectural logic.</p>
+      </section>
+
+      <aside class="specification" aria-label="System specification">
+        <dl class="spec-list">
+          <div><dt>Core:</dt><dd>PROTO-SERIES-9</dd></div>
+          <div><dt>Engine:</dt><dd>RECURSIVE OPTIMIZER v4.2</dd></div>
+          <div><dt>Status:</dt><dd class="system-status"><span class="signal" aria-hidden="true"></span>OPERATIONAL</dd></div>
+          <div><dt>Loc:</dt><dd>SAN FRANCISCO ARCHIVE</dd></div>
+        </dl>
+        <p class="motto">“Forge the code, build the future. Every line is a structural beam. Every function is a foundation.”</p>
+      </aside>
+    </div>
+
+    <div class="proof-hover" id="proof-hover" aria-hidden="true">
+      <canvas id="proof-drawing"></canvas>
+    </div>
+
+    <div class="activation">
+      <button class="launch" id="launch" type="button" aria-haspopup="dialog" aria-controls="workbench">
+        <span id="launch-label">Initialize project</span><kbd id="shortcut" aria-hidden="true">[CTRL+I]</kbd>
+      </button>
+      <p class="estimate"><span id="estimate-label">Estimated build time:</span> <b id="estimate-value">0.0042s</b></p>
+    </div>
+
+    <div class="registration-cross" id="registration" aria-hidden="true"></div>
+    <div class="approval" aria-hidden="true">Approved</div>
+    <footer class="sheet-footer micro">
+      <span>REVISION: V2.0.4</span><span>SCALE 1:1.0002</span>
+    </footer>
+  </main>
+
+  <dialog id="workbench" aria-labelledby="console-title">
+    <div class="bench-header">
+      <span class="bench-brand">Foundry.Systems</span>
+      <span class="bench-header-detail">Project workbench</span>
+      <form method="dialog"><button class="close-button" aria-label="Close workbench" title="Close workbench"></button></form>
+    </div>
+    <div class="bench-body">
+      <figure class="drawing-card">
+        <div class="drawing-caption"><span>ANVIL ASSEMBLY</span><span>ISO</span></div>
+        <canvas id="anvil-drawing" role="img" aria-label="Isometric engineering drawing of an anvil, with a tangerine striking face, tapered horn and bolted base."></canvas>
+        <figcaption class="drawing-controls">
+          <span id="view-readout">Assembled</span>
+          <button class="view-toggle" id="explode" type="button" aria-pressed="false">Exploded view</button>
+        </figcaption>
+      </figure>
+
+      <section class="bench-panel">
+        <h2 id="console-title" tabindex="-1" autofocus>Project setup</h2>
+        <form id="project-form">
+          <div class="field">
+            <label for="project-name">Project name</label>
+            <input type="text" id="project-name" name="projectName" value="Atlas" maxlength="56" required autocomplete="off">
+          </div>
+          <fieldset class="field">
+            <legend>Agent pattern</legend>
+            <div class="pattern-switch">
+              <label><input type="radio" name="pattern" value="workflow" checked><span>Workflow</span></label>
+              <label><input type="radio" name="pattern" value="research"><span>Research</span></label>
+              <label><input type="radio" name="pattern" value="interface"><span>Interface</span></label>
+            </div>
+            <p id="pattern-description">Turn a repeatable task into a sequence with a trigger, an action, and a review.</p>
+          </fieldset>
+          <button type="submit" class="bench-primary" id="forge">Forge blueprint</button>
+        </form>
+
+        <div class="result" id="result" hidden>
+          <p class="result-name" id="result-name"></p>
+          <ol class="stage-list" id="stage-list"></ol>
+          <div class="result-actions">
+            <a class="bench-primary" id="download" download>Download .md</a>
+            <button class="text-button" id="edit" type="button">Edit setup</button>
+          </div>
+        </div>
+        <p class="work-status" role="status" id="work-status"></p>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>

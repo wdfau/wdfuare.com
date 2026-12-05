@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('agora-portal-theme');
+        if (saved === 'night' || saved === 'day') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>Agora — Access Portal</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="canvas-container" aria-hidden="true"></div>
+
+  <div class="grid-overlay" aria-hidden="true">
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+    <div class="grid-line"></div>
+  </div>
+
+  <div class="ui-layer">
+    <nav aria-label="Portal header">
+      <div class="brand-meta">
+        <div class="logo">AGORA</div>
+        <div class="meta-text">Centralized Exchange Interface // v8.0.2</div>
+      </div>
+
+      <button type="button" class="theme-toggle" id="themeBtn" aria-label="Switch to Night mode" aria-pressed="false">
+        <span class="toggle-indicator" aria-hidden="true"></span>
+        <span class="theme-label theme-label-day">DAY</span>
+        <span class="theme-label theme-label-night">NIGHT</span>
+      </button>
+    </nav>
+
+    <main>
+      <section class="login-section" aria-labelledby="portal-heading">
+        <h1 id="portal-heading">Welcome<br>Back</h1>
+
+        <form class="form-container" id="accessForm" novalidate>
+          <div class="input-group">
+            <label class="input-label" for="identity">Identity / Email</label>
+            <input
+              type="email"
+              id="identity"
+              name="email"
+              class="input-field"
+              placeholder="user@agora.network"
+              autocomplete="username"
+              spellcheck="false"
+              enterkeyhint="next"
+              required
+              data-error="identity-error"
+            >
+            <div id="identity-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter a valid identity email address (e.g. user@agora.network).
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="access-token">Access Token / Password</label>
+            <input
+              type="password"
+              id="access-token"
+              name="password"
+              class="input-field"
+              placeholder="••••••••••••"
+              autocomplete="current-password"
+              enterkeyhint="done"
+              required
+              data-error="token-error"
+            >
+            <div id="token-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter your access token or password to continue.
+            </div>
+          </div>
+
+          <button type="submit" class="primary-btn" id="submitBtn">Initialize Session</button>
+
+          <div class="auth-links">
+            <a href="#recover" class="auth-link" data-action="recover">Recover Access</a>
+            <a href="#register" class="auth-link" data-action="register">New Entity? Create Account</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="footer-meta">
+        <div class="footer-item">
+          <span class="input-label">Node Status</span>
+          <span class="status">
+            <span class="pulse" aria-hidden="true"></span>
+            <span id="statusText">SYSTEM ONLINE. AUTH READY.</span>
+          </span>
+        </div>
+        <div class="footer-item">
+          <span class="input-label">Global Access</span>
+          <span class="meta-text meta-text-strong">Verified Encryption // AES-256</span>
+        </div>
+      </div>
+      <div class="meta-text">
+        &copy; AGORA 2024 — Decentralized Commons
+      </div>
+    </footer>
+  </div>
+
+  <div class="visually-hidden" id="liveAnnouncer" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="../shared/three-r128.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

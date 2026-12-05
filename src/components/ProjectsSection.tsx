@@ -21,6 +21,7 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
   const dialogRef = useRef<HTMLDialogElement>(null)
   const headingId = useId()
   const [selected, setSelected] = useState(0)
+  const [isViewerOpen, setIsViewerOpen] = useState(false)
   const prefersReducedMotion = useReducedMotion()
 
   const targetScale = 1 - (total - index - 1) * 0.03
@@ -40,7 +41,15 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    return bindModalDialogFallbacks(dialog)
+    const unbind = bindModalDialogFallbacks(dialog)
+    const handleDialogClose = () => {
+      setIsViewerOpen(false)
+    }
+    dialog.addEventListener('close', handleDialogClose)
+    return () => {
+      unbind()
+      dialog.removeEventListener('close', handleDialogClose)
+    }
   }, [])
 
   const changeImage = (direction: number) => {
@@ -51,6 +60,7 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
   const openPreview = (startIndex = 0) => {
     if (galleryImages.length === 0) return
     setSelected(startIndex)
+    setIsViewerOpen(true)
     openTopLayerDialog(dialogRef.current)
   }
 
@@ -126,6 +136,7 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                   height={cover.height}
                   style={cover.objectPosition ? { objectPosition: cover.objectPosition } : undefined}
                   loading="lazy"
+                  fetchPriority="low"
                   decoding="async"
                   draggable={false}
                 />
@@ -217,15 +228,18 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
           <p className="work-viewer-summary">{project.summary}</p>
 
           <div className="work-viewer-stage">
-            <img
-              className="work-viewer-image"
-              src={activeImage.src}
-              alt={activeImage.alt}
-              width={activeImage.width}
-              height={activeImage.height}
-              fetchPriority="low"
-              decoding="async"
-            />
+            {isViewerOpen && (
+              <img
+                className="work-viewer-image"
+                src={activeImage.src}
+                alt={activeImage.alt}
+                width={activeImage.width}
+                height={activeImage.height}
+                loading="lazy"
+                fetchPriority="low"
+                decoding="async"
+              />
+            )}
           </div>
 
           <p className="work-viewer-caption">{activeImage.caption}</p>

@@ -1,0 +1,80 @@
+.variant-credit {
+  position: fixed;
+  z-index: 5;
+  /* The reference positions its badge outside the scrollable design. */
+  right: max(4px, calc(20px - (100vw - 100%)));
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 128px;
+  height: 90px;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgb(240 237 229 / 7%), transparent), rgb(0 0 0 / 85%);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 0 .5px rgb(255 255 255 / 10%), 0 16px 32px rgb(0 0 0 / 20%);
+  color: rgb(240 237 229 / 50%);
+  font: 400 11px/13px Inter, system-ui, sans-serif;
+  letter-spacing: .02em;
+  text-decoration: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.variant-credit::before,
+.variant-credit::after {
+  content: "";
+  display: block;
+  background: center / contain no-repeat;
+}
+
+.variant-credit::before {
+  width: 19px;
+  height: 19px;
+  margin-bottom: auto;
+  background-image: url("assets/variant-mark.svg");
+}
+
+.variant-credit::after {
+  width: 59px;
+  height: 15px;
+  margin: 4px 0 1px;
+  background-image: url("assets/variant-wordmark.svg");
+}
+
+.variant-credit:focus-visible {
+  outline: 2px solid #2688f9;
+  outline-offset: 2px;
+}
+
+@media (max-width: 650px) {
+  .variant-credit {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    height: 32px;
+    padding: 0 10px;
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    border-radius: 8px;
+  }
+
+  .variant-credit span {
+    display: none;
+  }
+
+  .variant-credit::before {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+  }
+
+  .variant-credit::after {
+    width: 47px;
+    height: 12px;
+    margin: 0;
+  }
+}

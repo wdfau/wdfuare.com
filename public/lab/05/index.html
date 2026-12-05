@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f7f2">
+  <title>PHOS — Site Discovery &amp; Light Analysis</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead" id="top">
+    <h1 class="wordmark">PHOS / INDEX</h1>
+    <nav aria-label="Primary">
+      <a id="map-link" href="https://www.openstreetmap.org/?mlat=44.1432&amp;mlon=-121.7821#map=14/44.1432/-121.7821" target="_blank" rel="noopener">Map View</a>
+      <button id="show-gear" type="button">Gear pairing</button>
+      <a href="#archive">Archival</a>
+      <a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main class="index">
+    <section class="sidebar" aria-labelledby="coordinates-title">
+      <h2 class="section-label" id="coordinates-title">Selected Coordinates</h2>
+      <ul class="locations">
+        <li><button type="button" data-site="obsidian-ridge" aria-pressed="true" aria-controls="analysis">
+          <span class="location-copy"><span class="location-name">The Obsidian Ridge</span><span class="location-meta">Basalt formations • 44.14N 121.78W</span></span>
+          <span class="circle-arrow" aria-hidden="true"></span>
+        </button></li>
+        <li><button type="button" data-site="harbor-district" aria-pressed="false" aria-controls="analysis">
+          <span class="location-copy"><span class="location-name">Harbor District IV</span><span class="location-meta">Industrial Brutalism • 51.50N 0.01E</span></span>
+          <span class="circle-arrow" aria-hidden="true"></span>
+        </button></li>
+        <li><button type="button" data-site="fog-valley" aria-pressed="false" aria-controls="analysis">
+          <span class="location-copy"><span class="location-name">Fog Valley Basin</span><span class="location-meta">Atmospheric Lowlands • 37.81N 122.47W</span></span>
+          <span class="circle-arrow" aria-hidden="true"></span>
+        </button></li>
+        <li><button type="button" data-site="mesa-redonda" aria-pressed="false" aria-controls="analysis">
+          <span class="location-copy"><span class="location-name">Mesa Redonda</span><span class="location-meta">High Contrast Desert • 34.05N 118.24W</span></span>
+          <span class="circle-arrow" aria-hidden="true"></span>
+        </button></li>
+        <li><button type="button" data-site="steel-glass" aria-pressed="false" aria-controls="analysis">
+          <span class="location-copy"><span class="location-name">Steel &amp; Glass Axis</span><span class="location-meta">Reflective Modernism • 40.71N 74.00W</span></span>
+          <span class="circle-arrow" aria-hidden="true"></span>
+        </button></li>
+      </ul>
+
+      <section id="about" aria-labelledby="about-title">
+        <h2 class="section-label" id="about-title">Advanced Filtering</h2>
+        <p>Our engine analyzes lunar cycles, sun position, and historical meteorological data to predict peak atmospheric conditions for large-format capture.</p>
+        <a class="guide" href="lighting-guide.txt" download="PHOS-Lighting-Guide.txt">
+          <span class="download-arrow" aria-hidden="true">↓</span> Download Lighting Guide
+        </a>
+      </section>
+    </section>
+
+    <section class="content-area" aria-labelledby="analysis-title">
+      <div id="analysis">
+        <h2 class="section-label" id="analysis-title" tabindex="-1">Active Analysis / <span id="site-name">Obsidian Ridge</span></h2>
+        <img class="hero" id="hero" width="1200" height="900" fetchpriority="high" src="assets/obsidian-ridge.jpg" alt="A snow-covered ridge rising above a sea of clouds at sunset">
+        <dl class="details" id="ridge-details">
+          <div><dt>Optimal Window</dt><dd>05:42 — 06:15 (Golden Hour)</dd></div>
+          <div><dt>Aesthetic Profile</dt><dd>High dynamic range, deep shadows, volcanic textures.</dd></div>
+          <div><dt>Suggested Focal Length</dt><dd>35mm - 85mm Prime</dd></div>
+          <div><dt>Terrain Difficulty</dt><dd>Grade III / High Altitude</dd></div>
+        </dl>
+        <dl class="details" id="site-details" hidden>
+          <div><dt>Coordinates</dt><dd id="site-coordinates"></dd></div>
+          <div><dt>Aesthetic Profile</dt><dd id="site-profile"></dd></div>
+        </dl>
+
+        <section id="archive" aria-labelledby="samples-title">
+          <h2 class="section-label" id="samples-title">Expected Results (User Samples)</h2>
+          <div class="samples">
+            <figure><img loading="lazy" width="500" height="500" src="assets/sample-iso-100.jpg" alt="Alpine peaks framing a forested valley"><figcaption>ISO 100</figcaption></figure>
+            <figure><img loading="lazy" width="500" height="500" src="assets/sample-iso-400.jpg" alt="Mountains reflected in a lake beside a wooden boathouse"><figcaption>ISO 400</figcaption></figure>
+            <figure><img loading="lazy" width="500" height="500" src="assets/sample-iso-64.jpg" alt="A footbridge spanning two tiers of a forest waterfall"><figcaption>ISO 64</figcaption></figure>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div class="readout" aria-hidden="true">
+    <span id="station">STP_ID: 9942-X</span><span id="latitude">LAT: 44.1432</span><span id="longitude">LNG: -121.7821</span>
+    <span class="readout-status">LIVE UPDATING...</span>
+  </div>
+  <dialog id="gear" aria-labelledby="gear-title">
+    <div class="gear-header"><p class="section-label">Field notes / Obsidian Ridge</p><form method="dialog"><button class="close" aria-label="Close gear pairing" autofocus>×</button></form></div>
+    <h2 id="gear-title">Gear Pairing</h2>
+    <dl class="details">
+      <div><dt>Suggested Focal Length</dt><dd>35mm - 85mm Prime</dd></div>
+      <div><dt>Optimal Window</dt><dd>05:42 — 06:15 (Golden Hour)</dd></div>
+    </dl>
+    <a class="guide" href="lighting-guide.txt" download="PHOS-Lighting-Guide.txt"><span class="download-arrow" aria-hidden="true">↓</span> Download Lighting Guide</a>
+  </dialog>
+</body>
+</html>

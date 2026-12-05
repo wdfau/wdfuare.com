@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENGINE / 2026 — Four-Stroke Isometric Cutaway</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-DvVU-R1L.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DbxUq6AV.css">
+</head>
+<body data-mode="3d">
+  <!-- Full-bleed WebGL Stage -->
+  <main class="stage" aria-label="Interactive 3D four-stroke internal combustion engine cutaway">
+    <canvas id="engine-canvas"></canvas>
+
+    <!-- Subtle Drafting Grid & Architectural Edge Rulers -->
+    <div class="drafting-grid" aria-hidden="true"></div>
+
+    <!-- Left Vertical Elevation Ruler -->
+    <aside class="edge-ruler edge-ruler--left" aria-hidden="true">
+      <div class="ruler-tick"><span>1200</span></div>
+      <div class="ruler-tick"><span>900</span></div>
+      <div class="ruler-tick"><span>600</span></div>
+      <div class="ruler-tick"><span>300</span></div>
+      <div class="ruler-tick"><span>000</span></div>
+    </aside>
+
+    <!-- Right Vertical Elevation & Cycle Rail -->
+    <aside class="edge-ruler edge-ruler--right" aria-hidden="true">
+      <div class="phase-dots" id="phase-dots">
+        <span class="phase-dot" data-phase="0" title="Intake"></span>
+        <span class="phase-dot" data-phase="1" title="Compression"></span>
+        <span class="phase-dot" data-phase="2" title="Power"></span>
+        <span class="phase-dot" data-phase="3" title="Exhaust"></span>
+      </div>
+      <div class="edge-coord">
+        <span>ISO 35.26°</span>
+        <span id="coord-elev">AZ 45°</span>
+      </div>
+    </aside>
+
+    <!-- Subtle Center Scale Bar (echoing architectural plinth scale) -->
+    <div class="bottom-scale-bar" aria-hidden="true">
+      <span class="scale-label">SCALE 1:4</span>
+      <div class="scale-ticks">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <span class="scale-label">0 — 180 MM</span>
+    </div>
+
+    <!-- Dynamic 3D-Projected Precision SVG Leader Lines -->
+    <svg id="callout-svg" class="callout-svg" aria-hidden="true"></svg>
+
+    <!-- Interactive Minimal Callout Labels -->
+    <div id="callout-layer" class="callout-layer" aria-label="Engine component callouts">
+      <button type="button" class="callout-card" data-part="valvetrain" id="callout-valvetrain">
+        <span class="callout-head">
+          <span class="callout-index">01</span>
+          <span class="callout-title">VALVETRAIN</span>
+        </span>
+        <span class="callout-metric" id="metric-valvetrain">IN 0.0 / EX 0.0 MM</span>
+      </button>
+
+      <button type="button" class="callout-card" data-part="combustion" id="callout-combustion">
+        <span class="callout-head">
+          <span class="callout-index">02</span>
+          <span class="callout-title">COMBUSTION</span>
+        </span>
+        <span class="callout-metric" id="metric-combustion">INTAKE · 68°C</span>
+      </button>
+
+      <button type="button" class="callout-card" data-part="piston" id="callout-piston">
+        <span class="callout-head">
+          <span class="callout-index">03</span>
+          <span class="callout-title">PISTON / ROD</span>
+        </span>
+        <span class="callout-metric" id="metric-piston">0.0 M/S · 10.5:1</span>
+      </button>
+
+      <button type="button" class="callout-card" data-part="crankshaft" id="callout-crankshaft">
+        <span class="callout-head">
+          <span class="callout-index">04</span>
+          <span class="callout-title">CRANKSHAFT</span>
+        </span>
+        <span class="callout-metric" id="metric-crankshaft">0.0° · 0 NM</span>
+      </button>
+    </div>
+
+    <!-- Top Header Navigation (Ultra-clean Image 1 Restraint) -->
+    <header class="top-bar">
+      <div class="brand">
+        <h1 class="brand-title">ENGINE <span class="brand-slash">/</span> 2026</h1>
+        <p class="brand-sub" id="brand-sub">DOHC 4-STROKE · SINGLE CUTAWAY</p>
+      </div>
+
+      <nav class="top-nav" aria-label="Engine configuration controls">
+        <div class="nav-group" role="group" aria-label="Cylinder layout">
+          <button type="button" class="nav-btn is-active" data-layout="1c">1C</button>
+          <button type="button" class="nav-btn" data-layout="i4">I4</button>
+          <button type="button" class="nav-btn" data-layout="v6">V6</button>
+          <button type="button" class="nav-btn" data-layout="boxer">BOXER</button>
+        </div>
+        <span class="nav-sep" aria-hidden="true">/</span>
+        <div class="nav-group" role="group" aria-label="Auxiliary toggles">
+          <button type="button" class="nav-btn nav-btn--accent" id="btn-turbo" aria-pressed="false">TURBO</button>
+          <button type="button" class="nav-btn" id="btn-sound" aria-pressed="false">SOUND</button>
+          <button type="button" class="nav-btn" id="btn-reset" title="Reset isometric camera (R)">ISO</button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Bottom Left Telemetry + Real-time Balance Oscilloscope -->
+    <section class="telemetry-panel" aria-label="Live engine telemetry">
+      <div class="telemetry-status">
+        <span class="status-dot" id="status-dot"></span>
+        <span class="status-stroke" id="status-stroke">01 INTAKE</span>
+        <span class="status-cycle-deg" id="status-deg">000°</span>
+      </div>
+      <div class="telemetry-grid">
+        <div class="t-cell">
+          <span class="t-key">RPM</span>
+          <span class="t-val" id="val-rpm">850</span>
+        </div>
+        <div class="t-cell">
+          <span class="t-key">TEMP</span>
+          <span class="t-val" id="val-temp">92°C</span>
+        </div>
+        <div class="t-cell">
+          <span class="t-key">TORQ</span>
+          <span class="t-val" id="val-torq">142 NM</span>
+        </div>
+        <div class="t-cell">
+          <span class="t-key">BOOST</span>
+          <span class="t-val" id="val-boost">0.0 BAR</span>
+        </div>
+      </div>
+      <div class="vib-wrap" title="Real-time primary vibration balance">
+        <span class="t-key">VIB</span>
+        <canvas id="vib-canvas" width="136" height="22"></canvas>
+      </div>
+    </section>
+
+    <!-- Bottom Center Tactile Control Dock -->
+    <section class="control-dock" aria-label="Interactive playback and mechanics controls">
+      <div class="dock-row dock-row--top">
+        <button type="button" class="icon-btn" id="btn-play" aria-label="Pause engine animation" title="Play / Pause (P)">
+          <span class="play-glyph" id="play-glyph" aria-hidden="true">❚❚</span>
+        </button>
+
+        <div class="stroke-tabs" role="group" aria-label="Four-stroke cycle phases">
+          <button type="button" class="stroke-btn is-active" data-stroke="0">INTAKE</button>
+          <button type="button" class="stroke-btn" data-stroke="1">COMPRESS</button>
+          <button type="button" class="stroke-btn" data-stroke="2">POWER</button>
+          <button type="button" class="stroke-btn" data-stroke="3">EXHAUST</button>
+        </div>
+
+        <button type="button" class="rev-btn" id="btn-rev" title="Hold or press Space to rev">
+          <span class="rev-dot"></span>
+          <span>REV</span>
+        </button>
+      </div>
+
+      <!-- 0°-720° Interactive Crank Angle Scrub Rail -->
+      <div class="crank-rail">
+        <span class="rail-tag">0°</span>
+        <input
+          type="range"
+          id="slider-crank"
+          class="tactile-range crank-range"
+          min="0"
+          max="720"
+          step="1"
+          value="0"
+          aria-label="Manual crankshaft angle from 0 to 720 degrees"
+        />
+        <span class="rail-tag">720°</span>
+      </div>
+
+      <!-- Inline Tactile Sliders: Speed & Exploded Assembly -->
+      <div class="dock-row dock-row--sliders">
+        <label class="slider-group">
+          <span class="slider-label">TIME</span>
+          <input type="range" id="slider-speed" class="tactile-range" min="0.05" max="1" step="0.01" value="0.28" />
+          <span class="slider-val" id="val-speed">0.28×</span>
+        </label>
+
+        <label class="slider-group">
+          <span class="slider-label">EXPLODE</span>
+          <input type="range" id="slider-explode" class="tactile-range" min="0" max="1" step="0.005" value="0" />
+          <span class="slider-val" id="val-explode">0%</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Bottom Right Iconic 3D / LITE Pill Switch -->
+    <div class="mode-switch-wrap">
+      <label class="mode-pill" for="mode-switch">
+        <input
+          id="mode-switch"
+          class="mode-switch-input"
+          type="checkbox"
+          switch
+          aria-label="Switch between 3D Studio and LITE Blueprint mode"
+        />
+        <span class="mode-pill-labels" aria-hidden="true">
+          <span class="mode-label mode-label--3d">3D</span>
+          <span class="mode-slash">/</span>
+          <span class="mode-label mode-label--lite">LITE</span>
+        </span>
+      </label>
+      <span class="hint-micro">DRAG ORBIT · SPACE REV</span>
+    </div>
+  </main>
+
+</body>
+</html>

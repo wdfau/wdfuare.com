@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('noise-watch-color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>Noise Watch — Acoustic Environment Monitor</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="canvas-container" aria-hidden="true">
+    <div class="aura-fallback" id="auraFallback"></div>
+  </div>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <div class="radial-ui">
+    <header class="top-chrome">
+      <div class="recording-header">
+        <div class="rec-indicator" id="recIndicator">
+          <span class="rec-dot" id="recDot" aria-hidden="true"></span>
+          <span class="rec-state-tag" id="recStateTag">REC</span>
+          <span class="rec-timer" id="timer">00:00:00</span>
+        </div>
+
+        <h1 class="title">Noise Watch</h1>
+
+        <div
+          class="waveform-container"
+          id="waveform"
+          role="img"
+          aria-label="Live acoustic frequency spectrum visualizer"
+        ></div>
+      </div>
+
+      <div class="theme-control-wrap">
+        <button type="button" class="theme-toggle" id="themeToggle">
+          <span class="theme-option theme-option-to-dark">
+            <svg class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span class="theme-text" aria-hidden="true">Dark</span>
+            <span class="visually-hidden">Switch to dark theme</span>
+          </span>
+          <span class="theme-option theme-option-to-light">
+            <svg class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <line x1="12" y1="2.5" x2="12" y2="5"></line>
+              <line x1="12" y1="19" x2="12" y2="21.5"></line>
+              <line x1="4.93" y1="4.93" x2="6.7" y2="6.7"></line>
+              <line x1="17.3" y1="17.3" x2="19.07" y2="19.07"></line>
+              <line x1="2.5" y1="12" x2="5" y2="12"></line>
+              <line x1="19" y1="12" x2="21.5" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="6.7" y2="17.3"></line>
+              <line x1="17.3" y1="6.7" x2="19.07" y2="4.93"></line>
+            </svg>
+            <span class="theme-text" aria-hidden="true">Light</span>
+            <span class="visually-hidden">Switch to light theme</span>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-main">
+      <ul class="ring-nodes" role="list" aria-label="Detected sound categories">
+        <li class="ring-item p-1">
+          <button
+            type="button"
+            class="param-node is-dominant"
+            id="node-voice"
+            data-sound="voice"
+            aria-pressed="false"
+          >
+            <span class="node-active-dot" aria-hidden="true"></span>
+            <span class="node-value" id="val-1">Human Voice</span>
+            <span class="node-label" id="conf-1">SPEECH · 78%</span>
+          </button>
+        </li>
+
+        <li class="ring-item p-2">
+          <button
+            type="button"
+            class="param-node"
+            id="node-keyboard"
+            data-sound="keyboard"
+            aria-pressed="false"
+          >
+            <span class="node-active-dot" aria-hidden="true"></span>
+            <span class="node-value" id="val-2">Keyboard</span>
+            <span class="node-label" id="conf-2">TYPING · 42%</span>
+          </button>
+        </li>
+
+        <li class="ring-item p-3">
+          <button
+            type="button"
+            class="param-node"
+            id="node-traffic"
+            data-sound="traffic"
+            aria-pressed="false"
+          >
+            <span class="node-active-dot" aria-hidden="true"></span>
+            <span class="node-value" id="val-3">Traffic</span>
+            <span class="node-label" id="conf-3">RUMBLE · 25%</span>
+          </button>
+        </li>
+
+        <li class="ring-item p-4">
+          <button
+            type="button"
+            class="param-node"
+            id="node-ambient"
+            data-sound="ambient"
+            aria-pressed="false"
+          >
+            <span class="node-active-dot" aria-hidden="true"></span>
+            <span class="node-value" id="val-4">Ambient</span>
+            <span class="node-label" id="conf-4">HVAC · 24%</span>
+          </button>
+        </li>
+      </ul>
+
+      <section class="status-badge" aria-label="Acoustic detection status">
+        <div class="status-title" id="statusTitle">Detecting: Human Voice</div>
+        <div class="status-info" id="statusInfo">Simulated acoustic feed · 43 dB</div>
+        <div class="status-controls">
+          <button type="button" class="source-chip" id="btnMicSource">
+            <span class="source-dot" aria-hidden="true"></span>
+            <span id="micSourceLabel">Enable Live Mic</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="action-container">
+        <button type="button" class="btn-stop" id="btnRecord">
+          <span class="stop-icon" id="recIcon" aria-hidden="true"></span>
+          <span id="btnLabel">Stop Recording</span>
+        </button>
+
+        <div class="clip-controls" id="clipControls" hidden>
+          <button type="button" class="clip-btn" id="btnPlayClip" aria-label="Play recorded audio clip">
+            <svg class="clip-icon" id="playClipIcon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M4.2 2.8a.6.6 0 0 1 .9-.52l8.1 4.7a.6.6 0 0 1 0 1.04l-8.1 4.7a.6.6 0 0 1-.9-.52V2.8z"></path>
+            </svg>
+            <span id="playClipLabel">Play Clip</span>
+          </button>
+          <a class="clip-btn clip-download" id="btnDownloadClip" download="noise-watch-recording.webm">
+            <svg class="clip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.5v7.5"></path>
+              <path d="M4.75 7.25 8 10.5l3.25-3.25"></path>
+              <path d="M3 13h10"></path>
+            </svg>
+            <span>Save</span>
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="meta-info" aria-label="Signal processing specifications">
+      <div id="metaFeed">SIM // LIVE FEED</div>
+      <div id="metaFft">FFT // 256 BINS</div>
+    </footer>
+  </div>
+
+  <div id="cursor-indicator" aria-hidden="true">Voice modulation active</div>
+  <div class="visually-hidden" id="liveAnnouncer" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="../shared/three-r128.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

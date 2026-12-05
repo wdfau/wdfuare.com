@@ -9,6 +9,38 @@ import { FadeIn } from './FadeIn'
 const READING_END = 0.93
 
 /**
+ * Split About text into 3 semantic mobile reveal beats so mobile visitors read
+ * Sentence 1 immediately on entry and reveal the remaining clauses in one swipe.
+ */
+function getMobileClauseIndex(chars: string[], charPosition: number): 0 | 1 | 2 {
+  const firstPeriodIdx = chars.indexOf('。')
+  if (firstPeriodIdx === -1 || charPosition <= firstPeriodIdx) return 0
+  const restStart = firstPeriodIdx + 1
+  const restLength = chars.length - restStart
+  const midTarget = restStart + restLength * 0.5
+  let splitAt = Math.floor(midTarget)
+  let bestDist = Infinity
+
+  for (let i = restStart; i < chars.length - 1; i++) {
+    if (chars[i] === '，' || chars[i] === '。') {
+      const dist = Math.abs(i - midTarget)
+      if (dist < bestDist) {
+        bestDist = dist
+        splitAt = i
+      }
+    }
+  }
+
+  return charPosition <= splitAt ? 1 : 2
+}
+
+const MOBILE_CLAUSE_RANGES: Record<0 | 1 | 2, { from: string; to: string; start: number; span: number }> = {
+  0: { from: '0%', to: '0%', start: 0, span: 1 },
+  1: { from: '4%', to: '46%', start: 0.04, span: 0.42 },
+  2: { from: '36%', to: '78%', start: 0.36, span: 0.42 },
+}
+
+/**
  * Tokenize mixed Chinese + English text so Latin words (e.g. "Vibe", "Coding", "AI")
  * stay unbreakable while CJK characters wrap naturally without orphaning punctuation.
  */
@@ -46,7 +78,8 @@ function AnimatedText({ trackRef }: { trackRef: RefObject<HTMLElement> }) {
   }, [scrollYProgress])
 
   const tokens = tokenizeText(ABOUT_TEXT)
-  const totalChars = [...ABOUT_TEXT].length
+  const allChars = [...ABOUT_TEXT]
+  const totalChars = allChars.length
   let cursor = 0
 
   return (
@@ -71,15 +104,22 @@ function AnimatedText({ trackRef }: { trackRef: RefObject<HTMLElement> }) {
             <span key={tokenIndex} className="about-word">
               {chars.map((char, charIndex) => {
                 const charPosition = startPos + charIndex
+                const clauseIndex = getMobileClauseIndex(allChars, charPosition)
+                const mobileRange = MOBILE_CLAUSE_RANGES[clauseIndex]
                 return (
                   <span
                     key={charIndex}
                     className="about-letter"
+                    data-clause={clauseIndex}
                     style={
                       {
                         '--i': charPosition,
                         '--from': `${(100 * READING_END * charPosition) / totalChars}%`,
                         '--to': `${(100 * READING_END * (charPosition + 1)) / totalChars}%`,
+                        '--m-from': mobileRange.from,
+                        '--m-to': mobileRange.to,
+                        '--m-start': mobileRange.start,
+                        '--m-span': mobileRange.span,
                       } as CSSProperties
                     }
                   >
@@ -126,6 +166,7 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
     let currScroll = 0
     let rafId = 0
     let isAboutInView = false
+    let activeListenersAttached = false
 
     const readScrollProgress = (): number => {
       const rect = track.getBoundingClientRect()
@@ -244,38 +285,58 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
     }
 
     const ensureLoop = () => {
-      if (!rafId && !reducedMotionQuery.matches) {
+      if (!isAboutInView || reducedMotionQuery.matches) return
+      if (!rafId) {
         rafId = window.requestAnimationFrame(tick)
       }
     }
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (!pointerQuery.matches || reducedMotionQuery.matches) return
+      if (!isAboutInView || !pointerQuery.matches || reducedMotionQuery.matches) return
       targetMx = Math.max(-1, Math.min(1, (event.clientX / window.innerWidth) * 2 - 1))
       targetMy = Math.max(-1, Math.min(1, (event.clientY / window.innerHeight) * 2 - 1))
       ensureLoop()
     }
 
     const handlePointerLeave = () => {
+      if (!isAboutInView) return
       targetMx = 0
       targetMy = 0
       ensureLoop()
     }
 
     const handleScroll = () => {
-      if (reducedMotionQuery.matches) return
+      if (!isAboutInView || reducedMotionQuery.matches) return
       targetScroll = readScrollProgress()
       ensureLoop()
     }
 
+    const attachActiveListeners = () => {
+      if (activeListenersAttached) return
+      activeListenersAttached = true
+      window.addEventListener('scroll', handleScroll, { passive: true })
+      window.addEventListener('pointermove', handlePointerMove, { passive: true })
+      document.documentElement.addEventListener('pointerleave', handlePointerLeave)
+    }
+
+    const detachActiveListeners = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      if (!activeListenersAttached) return
+      activeListenersAttached = false
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('pointermove', handlePointerMove)
+      document.documentElement.removeEventListener('pointerleave', handlePointerLeave)
+    }
+
     const handlePreferenceChange = () => {
       if (reducedMotionQuery.matches) {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId)
-          rafId = 0
-        }
+        detachActiveListeners()
         resetDynamicStyles()
-      } else {
+      } else if (isAboutInView) {
+        attachActiveListeners()
         targetScroll = readScrollProgress()
         currScroll = targetScroll
         applyFrame()
@@ -287,11 +348,14 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         for (const entry of entries) {
           isAboutInView = entry.isIntersecting
           if (isAboutInView && !reducedMotionQuery.matches) {
-            window.addEventListener('scroll', handleScroll, { passive: true })
+            attachActiveListeners()
             targetScroll = readScrollProgress()
-            ensureLoop()
+            currScroll = targetScroll
+            applyFrame()
           } else {
-            window.removeEventListener('scroll', handleScroll)
+            detachActiveListeners()
+            targetMx = 0
+            targetMy = 0
           }
         }
       },
@@ -299,21 +363,12 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
     )
 
     observer.observe(track)
-    window.addEventListener('pointermove', handlePointerMove, { passive: true })
-    document.documentElement.addEventListener('pointerleave', handlePointerLeave)
     pointerQuery.addEventListener('change', handlePreferenceChange)
     reducedMotionQuery.addEventListener('change', handlePreferenceChange)
 
-    targetScroll = readScrollProgress()
-    currScroll = targetScroll
-    applyFrame()
-
     return () => {
       observer.disconnect()
-      if (rafId) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('scroll', handleScroll)
-      window.removeEventListener('pointermove', handlePointerMove)
-      document.documentElement.removeEventListener('pointerleave', handlePointerLeave)
+      detachActiveListeners()
       pointerQuery.removeEventListener('change', handlePreferenceChange)
       reducedMotionQuery.removeEventListener('change', handlePreferenceChange)
     }

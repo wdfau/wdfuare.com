@@ -6,7 +6,8 @@
   "scripts": {
     "sync-resume": "node scripts/sync-resume.mjs",
     "dev": "node scripts/sync-resume.mjs && vite",
-    "build": "node scripts/sync-resume.mjs && tsc --noEmit && vite build",
+    "build": "node scripts/sync-resume.mjs && tsc --noEmit && vite build && node scripts/verify-dist.mjs",
+    "verify": "node scripts/verify-dist.mjs",
     "typecheck": "node scripts/sync-resume.mjs && tsc --noEmit",
     "preview": "vite preview"
   },
