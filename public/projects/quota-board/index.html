@@ -983,16 +983,25 @@
         const tocLinks = Array.from(document.querySelectorAll('.toc-link'))
         const slides = Array.from(document.querySelectorAll('.slide'))
 
-        const syncSpineGlow = (activeLink) => {
+        const syncSpineGlow = (activeLink, instant = false) => {
           if (!activeLink || !tocGlowEl || !tocTrailEl) return
           const top = activeLink.offsetTop + 6
           const height = Math.max(18, activeLink.offsetHeight - 12)
+          if (instant) {
+            tocGlowEl.style.transition = 'none'
+            tocTrailEl.style.transition = 'none'
+          }
           tocGlowEl.style.transform = `translateY(${top}px)`
           tocGlowEl.style.height = `${height}px`
           tocTrailEl.style.height = `${Math.max(0, top + height - 6)}px`
+          if (instant) {
+            void tocGlowEl.offsetHeight
+            tocGlowEl.style.transition = ''
+            tocTrailEl.style.transition = ''
+          }
         }
 
-        const setActiveSlide = (slideNum) => {
+        const setActiveSlide = (slideNum, instantGlow = false) => {
           if (counterEl) {
             counterEl.textContent = `${String(slideNum).padStart(2, '0')} / ${slides.length}`
           }
@@ -1003,7 +1012,7 @@
             link.classList.toggle('is-active', active)
             if (active) activeLink = link
           })
-          syncSpineGlow(activeLink)
+          syncSpineGlow(activeLink, instantGlow)
         }
 
         const scrollToSlide = (targetEl, instant = false) => {
@@ -1050,7 +1059,7 @@
           })
         })
 
-        const updateFromScroll = () => {
+        const updateFromScroll = (instantGlow = false) => {
           const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
           const y = window.scrollY
           if (progressEl) {
@@ -1059,11 +1068,11 @@
           }
 
           if (y <= 8) {
-            setActiveSlide(1)
+            setActiveSlide(1, instantGlow)
             return
           }
           if (y >= maxScroll - 8) {
-            setActiveSlide(slides.length)
+            setActiveSlide(slides.length, instantGlow)
             return
           }
 
@@ -1080,7 +1089,7 @@
               bestSlide = Number(slide.getAttribute('data-slide') || '1')
             }
           }
-          setActiveSlide(bestSlide)
+          setActiveSlide(bestSlide, instantGlow)
         }
 
         let rafId = 0
@@ -1088,24 +1097,30 @@
           if (!rafId) {
             rafId = window.requestAnimationFrame(() => {
               rafId = 0
-              updateFromScroll()
+              updateFromScroll(false)
             })
           }
         }
 
         window.addEventListener('scroll', scheduleUpdate, { passive: true })
-        window.addEventListener('resize', scheduleUpdate, { passive: true })
+        window.addEventListener('resize', () => updateFromScroll(true), { passive: true })
 
-        if (window.location.hash && /^#slide-\d+$/.test(window.location.hash)) {
-          const initialTarget = document.querySelector(window.location.hash)
-          if (initialTarget) {
-            window.requestAnimationFrame(() => {
+        const applyInitialHash = () => {
+          if (window.location.hash && /^#slide-\d+$/.test(window.location.hash)) {
+            const initialTarget = document.querySelector(window.location.hash)
+            if (initialTarget) {
               scrollToSlide(initialTarget, true)
-              updateFromScroll()
-            })
+            }
           }
-        } else {
-          updateFromScroll()
+          updateFromScroll(true)
+        }
+
+        applyInitialHash()
+        window.addEventListener('load', () => {
+          window.requestAnimationFrame(applyInitialHash)
+        })
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => updateFromScroll(true))
         }
       })()
     </script>
