@@ -83,6 +83,24 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
     }
   }, [isViewerOpen, selected, imgRetryKey, activeImage])
 
+  useEffect(() => {
+    if (!isViewerOpen || galleryImages.length <= 1) return
+    const totalSlides = galleryImages.length
+    const neighbors = [
+      galleryImages[(selected + 1) % totalSlides],
+      galleryImages[(selected - 1 + totalSlides) % totalSlides],
+    ]
+    const preloaded = neighbors.map((slide) => {
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = slide.src
+      return img
+    })
+    return () => {
+      preloaded.length = 0
+    }
+  }, [isViewerOpen, selected, galleryImages])
+
   return (
     <article
       className="work-card-slot"
@@ -142,17 +160,26 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 aria-label={`Open ${project.title} slide ${cover.slideIndex + 1} of ${galleryImages.length}`}
                 onClick={() => openPreview(cover.slideIndex)}
               >
-                <img
-                  src={cover.src}
-                  alt={cover.alt}
-                  width={cover.width}
-                  height={cover.height}
-                  style={cover.objectPosition ? { objectPosition: cover.objectPosition } : undefined}
-                  loading="lazy"
-                  fetchPriority="low"
-                  decoding="async"
-                  draggable={false}
-                />
+                <picture>
+                  {cover.mobileSrc && (
+                    <source
+                      media="(max-width: 767px)"
+                      srcSet={cover.mobileSrc}
+                      type="image/webp"
+                    />
+                  )}
+                  <img
+                    src={cover.src}
+                    alt={cover.alt}
+                    width={cover.width}
+                    height={cover.height}
+                    style={cover.objectPosition ? { objectPosition: cover.objectPosition } : undefined}
+                    loading="lazy"
+                    fetchPriority="low"
+                    decoding="async"
+                    draggable={false}
+                  />
+                </picture>
               </button>
             ))}
           </div>
@@ -347,13 +374,12 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
               <a
                 className="work-viewer-file-link work-viewer-new-tab"
                 href={`${project.pdfUrl}#page=${selected + 1}`}
-                lang="en"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Open in new tab — ${project.title} PDF, page ${selected + 1}`}
+                aria-label={`新窗口查看 ${project.title} PDF 第 ${selected + 1} 页`}
               >
                 <ExternalLink size={16} aria-hidden="true" />
-                Open in new tab
+                新窗口查看
               </a>
             )}
           </div>

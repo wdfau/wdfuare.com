@@ -10,10 +10,12 @@ import {
 export function MarqueeSection() {
   const sectionRef = useRef<HTMLElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
   const headingId = useId()
   const [activeLab, setActiveLab] = useState<MarqueeLabItem | null>(null)
   const [labLoadState, setLabLoadState] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
   const [labRetryKey, setLabRetryKey] = useState(0)
+  const [keyboardRow, setKeyboardRow] = useState<number | null>(null)
   const isLabOpenRef = useRef(false)
   const syncPlaybackRef = useRef<() => void>(() => {})
 
@@ -153,6 +155,35 @@ export function MarqueeSection() {
     void closeTopLayerDialog(dialogRef.current)
   }
 
+  const handleLabIframeLoad = () => {
+    const iframe = iframeRef.current
+    if (!iframe) {
+      setLabLoadState('ready')
+      return
+    }
+
+    try {
+      const doc = iframe.contentDocument
+      if (doc) {
+        const title = (doc.title || '').trim().toLowerCase()
+        const isNotFound =
+          title.includes('404') ||
+          title.includes('page not found') ||
+          Boolean(doc.querySelector('.error-code, [data-error-page]')) ||
+          !doc.body ||
+          doc.body.children.length === 0
+        if (isNotFound) {
+          setLabLoadState('error')
+          return
+        }
+      }
+    } catch {
+      // Cross-origin or local file:// mode prevents reading contentDocument; allow normal display
+    }
+
+    setLabLoadState('ready')
+  }
+
   return (
     <section
       className="marquee"
@@ -165,62 +196,85 @@ export function MarqueeSection() {
       </div>
 
       {MARQUEE_LAB_ROWS.map((row, rowIndex) => (
-        <div className={`marquee-row row-${rowIndex}`} key={rowIndex}>
-          {[0, 1, 2].map((copy) => (
-            <div
-              className="marquee-group"
-              key={copy}
-              aria-hidden={copy !== 1 || undefined}
-            >
-              {row.map((item) => (
-                <button
-                  key={`${copy}-${item.id}`}
-                  type="button"
-                  className="marquee-tile-btn"
-                  tabIndex={copy === 1 ? 0 : -1}
-                  aria-label={`Try interactive lab ${item.labNumber}: ${item.title} (${item.variant})`}
-                  onClick={() => openLab(item)}
-                >
-                  {item.video ? (
-                    <video
-                      className="marquee-tile"
-                      width={420}
-                      height={270}
-                      muted
-                      loop
-                      playsInline
-                      preload="none"
-                      poster={item.poster}
-                      data-src={item.video}
-                      {...({ loading: 'lazy' } as Record<string, string>)}
-                    />
-                  ) : (
-                    <img
-                      className="marquee-tile"
-                      src={item.poster}
-                      alt={`${item.title} — ${item.variant}`}
-                      width={420}
-                      height={270}
-                      loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                    />
-                  )}
-                  <span className="marquee-tile-badge" aria-hidden="true">
-                    <span className="marquee-tile-info">
-                      <span className="marquee-tile-num">{item.labNumber}</span>
-                      <span className="marquee-tile-title">{item.title}</span>
-                      <span className="marquee-tile-tag">{item.styleTag}</span>
+        <div
+          key={rowIndex}
+          className={`marquee-track ${keyboardRow === rowIndex ? 'is-keyboard-nav' : ''}`}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setKeyboardRow((current) => (current === rowIndex ? null : current))
+            }
+          }}
+        >
+          <div className={`marquee-row row-${rowIndex}`}>
+            {[0, 1, 2].map((copy) => (
+              <div
+                className="marquee-group"
+                key={copy}
+                aria-hidden={copy !== 1 || undefined}
+              >
+                {row.map((item) => (
+                  <button
+                    key={`${copy}-${item.id}`}
+                    type="button"
+                    className="marquee-tile-btn"
+                    tabIndex={copy === 1 ? 0 : -1}
+                    aria-label={`Try interactive lab ${item.labNumber}: ${item.title} (${item.variant})`}
+                    onFocus={(event) => {
+                      const button = event.currentTarget
+                      if (button.matches(':focus-visible')) {
+                        setKeyboardRow(rowIndex)
+                        window.requestAnimationFrame(() => {
+                          button.scrollIntoView({
+                            behavior: 'auto',
+                            inline: 'center',
+                            block: 'nearest',
+                          })
+                        })
+                      }
+                    }}
+                    onClick={() => openLab(item)}
+                  >
+                    {item.video ? (
+                      <video
+                        className="marquee-tile"
+                        width={420}
+                        height={270}
+                        muted
+                        loop
+                        playsInline
+                        preload="none"
+                        poster={item.poster}
+                        data-src={item.video}
+                        {...({ loading: 'lazy' } as Record<string, string>)}
+                      />
+                    ) : (
+                      <img
+                        className="marquee-tile"
+                        src={item.poster}
+                        alt={`${item.title} — ${item.variant}`}
+                        width={420}
+                        height={270}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                      />
+                    )}
+                    <span className="marquee-tile-badge" aria-hidden="true">
+                      <span className="marquee-tile-info">
+                        <span className="marquee-tile-num">{item.labNumber}</span>
+                        <span className="marquee-tile-title">{item.title}</span>
+                        <span className="marquee-tile-tag">{item.styleTag}</span>
+                      </span>
+                      <span className="marquee-tile-cta">
+                        <span>Play</span>
+                        <ArrowUpRight size={13} />
+                      </span>
                     </span>
-                    <span className="marquee-tile-cta">
-                      <span>Play</span>
-                      <ArrowUpRight size={13} />
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
 
@@ -326,12 +380,13 @@ export function MarqueeSection() {
               </div>
 
               <iframe
+                ref={iframeRef}
                 key={`${activeLab.labUrl}-${labRetryKey}`}
                 className={`lab-dialog-frame ${labLoadState === 'ready' ? 'is-ready' : ''}`}
                 src={activeLab.labUrl}
                 title={`${activeLab.title} — Interactive Lab ${activeLab.labNumber}`}
                 allow="microphone; autoplay"
-                onLoad={() => setLabLoadState('ready')}
+                onLoad={handleLabIframeLoad}
                 onError={() => setLabLoadState('error')}
               />
             </div>

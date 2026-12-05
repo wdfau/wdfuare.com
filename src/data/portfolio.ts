@@ -60,6 +60,8 @@ export interface ProjectImageItem {
 
 export interface ProjectCoverTile {
   src: string
+  /** Mobile-optimized 960w WebP thumbnail (desktop & lightbox always use original full-res assets) */
+  mobileSrc?: string
   alt: string
   width: number
   height: number
@@ -422,6 +424,7 @@ export const PROJECTS: ProjectItem[] = [
     covers: [
       {
         src: './images/quota-v2-cover.png',
+        mobileSrc: './images/quota-v2-cover-960w.webp',
         alt: 'Quota Board V2 终稿主封面 — 电光蓝视觉、应用图标、三层信息层级与 MacBook Pro',
         width: 1920,
         height: 1080,
@@ -429,6 +432,7 @@ export const PROJECTS: ProjectItem[] = [
       },
       {
         src: './images/quota-v2-solution.png',
+        mobileSrc: './images/quota-v2-solution-960w.webp',
         alt: 'Quota Board 核心解决方式 — 集成主流平台、双击切换账号、拖动共享会话亮色界面展示',
         width: 1920,
         height: 1080,

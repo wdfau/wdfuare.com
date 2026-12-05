@@ -11,26 +11,50 @@ const generatedFile = path.join(projectRoot, 'src', 'data', 'resumeAssets.genera
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 
+function isReadableNonEmptyFile(filePath) {
+  try {
+    fs.accessSync(filePath, fs.constants.R_OK)
+    const stat = fs.statSync(filePath)
+    return stat.isFile() && stat.size > 0
+  } catch {
+    return false
+  }
+}
+
 function pickLatestFile(dir, matcher) {
   if (!fs.existsSync(dir)) return null
   const entries = fs
     .readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => !entry.name.startsWith('~$'))
+    .filter((entry) => !entry.name.startsWith('~$') && !entry.name.endsWith('.tmp'))
     .filter((entry) => entry.isFile() && matcher(path.extname(entry.name).toLowerCase()))
     .map((entry) => {
       const fullPath = path.join(dir, entry.name)
+      if (!isReadableNonEmptyFile(fullPath)) return null
       const stat = fs.statSync(fullPath)
       return { name: entry.name, fullPath, mtimeMs: stat.mtimeMs }
     })
+    .filter(Boolean)
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
 
   return entries[0] ?? null
 }
 
-function cleanPublicResumeDir() {
+function atomicCopyFile(srcPath, destPath) {
+  const tmpPath = `${destPath}.tmp`
+  fs.copyFileSync(srcPath, tmpPath)
+  if (!isReadableNonEmptyFile(tmpPath)) {
+    fs.rmSync(tmpPath, { force: true })
+    throw new Error(`Copied resume file is unreadable or empty: ${destPath}`)
+  }
+  fs.renameSync(tmpPath, destPath)
+}
+
+function removeDisallowedPublicFiles(keepNames) {
   if (!fs.existsSync(publicResumeDir)) return
   for (const name of fs.readdirSync(publicResumeDir)) {
-    fs.rmSync(path.join(publicResumeDir, name), { recursive: true, force: true })
+    if (!keepNames.has(name)) {
+      fs.rmSync(path.join(publicResumeDir, name), { recursive: true, force: true })
+    }
   }
 }
 
@@ -41,47 +65,58 @@ export function syncTraditionalResume() {
   let pdfFilename = null
   let imageUrl = null
   let imageFilename = null
+  let sourceDirUsed = publicResumeDir
 
   if (hasExternalDir) {
-    const latestWord = pickLatestFile(externalResumeDir, (ext) => ext === '.docx')
     const latestPdf = pickLatestFile(externalResumeDir, (ext) => ext === '.pdf')
     const latestImage = pickLatestFile(externalResumeDir, (ext) => IMAGE_EXTS.has(ext))
 
-    cleanPublicResumeDir()
-
-    if (latestWord || latestPdf || latestImage) {
+    // Validate new files BEFORE replacing any existing files in public/resume/
+    if (latestPdf && latestImage) {
       fs.mkdirSync(publicResumeDir, { recursive: true })
-    }
+      const pdfSafeName = 'June-Resume.pdf'
+      const imgExt = path.extname(latestImage.name).toLowerCase()
+      const imgSafeName = `June-Resume${imgExt}`
 
-    if (latestWord) {
-      fs.copyFileSync(latestWord.fullPath, path.join(publicResumeDir, 'June-Resume.docx'))
-    }
+      atomicCopyFile(latestPdf.fullPath, path.join(publicResumeDir, pdfSafeName))
+      atomicCopyFile(latestImage.fullPath, path.join(publicResumeDir, imgSafeName))
 
-    if (latestPdf) {
-      const safeName = 'June-Resume.pdf'
-      fs.copyFileSync(latestPdf.fullPath, path.join(publicResumeDir, safeName))
-      pdfUrl = `./resume/${safeName}`
+      // Remove stale/unwanted files (e.g. .docx source or old image extension) only AFTER new files succeeded
+      removeDisallowedPublicFiles(new Set([pdfSafeName, imgSafeName]))
+
+      pdfUrl = `./resume/${pdfSafeName}`
       pdfFilename = latestPdf.name
-    }
-
-    if (latestImage) {
-      const ext = path.extname(latestImage.name).toLowerCase()
-      const safeName = `June-Resume${ext}`
-      fs.copyFileSync(latestImage.fullPath, path.join(publicResumeDir, safeName))
-      imageUrl = `./resume/${safeName}`
+      imageUrl = `./resume/${imgSafeName}`
       imageFilename = latestImage.name
+      sourceDirUsed = externalResumeDir
+    } else {
+      console.warn(
+        `[sync-resume] External folder ${externalResumeDir} is missing required PDF or PNG ` +
+          `(pdf=${latestPdf?.name ?? 'none'}, image=${latestImage?.name ?? 'none'}). ` +
+          `Preserving existing public/resume/ assets instead of wiping.`,
+      )
     }
-  } else if (fs.existsSync(publicResumeDir)) {
-    // CI / standalone fallback: preserve and detect any resume assets committed in public/resume/
-    const bundledPdf = pickLatestFile(publicResumeDir, (ext) => ext === '.pdf')
-    const bundledImage = pickLatestFile(publicResumeDir, (ext) => IMAGE_EXTS.has(ext))
-    if (bundledPdf) {
-      pdfUrl = `./resume/${bundledPdf.name}`
-      pdfFilename = bundledPdf.name
-    }
-    if (bundledImage) {
-      imageUrl = `./resume/${bundledImage.name}`
-      imageFilename = bundledImage.name
+  }
+
+  // CI fallback or fallback when external folder was incomplete: detect bundled PDF + PNG without wiping
+  if (!pdfUrl || !imageUrl) {
+    if (fs.existsSync(publicResumeDir)) {
+      // Never ship editable .docx source files in public/resume/
+      for (const name of fs.readdirSync(publicResumeDir)) {
+        if (name.toLowerCase().endsWith('.docx')) {
+          fs.rmSync(path.join(publicResumeDir, name), { force: true })
+        }
+      }
+      const bundledPdf = pickLatestFile(publicResumeDir, (ext) => ext === '.pdf')
+      const bundledImage = pickLatestFile(publicResumeDir, (ext) => IMAGE_EXTS.has(ext))
+      if (bundledPdf) {
+        pdfUrl = `./resume/${bundledPdf.name}`
+        pdfFilename = bundledPdf.name
+      }
+      if (bundledImage) {
+        imageUrl = `./resume/${bundledImage.name}`
+        imageFilename = bundledImage.name
+      }
     }
   }
 
@@ -114,7 +149,7 @@ export const TRADITIONAL_RESUME_ASSETS: TraditionalResumeAssets = {
     pdfFilename,
     imageUrl,
     imageFilename,
-    externalResumeDir: hasExternalDir ? externalResumeDir : publicResumeDir,
+    externalResumeDir: hasExternalDir ? externalResumeDir : sourceDirUsed,
   }
 }
 

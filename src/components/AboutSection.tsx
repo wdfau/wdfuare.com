@@ -423,12 +423,18 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
                       {
                         '--glint-angle': `${item.sheenAngle}deg`,
                         '--sheen-tint': item.sheenTint,
-                        '--icon-mask': `url("${item.src}")`,
                       } as CSSProperties
                     }
                   >
                     <img src={item.src} alt="" loading="lazy" draggable={false} />
-                    <span className="decoration-glint" aria-hidden="true" />
+                    <span
+                      className="decoration-glint"
+                      aria-hidden="true"
+                      style={{
+                        WebkitMaskImage: `url("${item.src}")`,
+                        maskImage: `url("${item.src}")`,
+                      }}
+                    />
                   </div>
                 </div>
               </div>

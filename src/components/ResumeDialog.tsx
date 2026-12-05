@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
@@ -32,6 +32,7 @@ type ResumeViewMode = 'summary' | 'paper'
 
 export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
   const headingId = useId()
+  const resumeImgRef = useRef<HTMLImageElement>(null)
   const [mode, setMode] = useState<ResumeViewMode>('summary')
   const [emailCopied, setEmailCopied] = useState(false)
   const [phoneCopied, setPhoneCopied] = useState(false)
@@ -40,6 +41,7 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
   >('idle')
   const [downloadDone, setDownloadDone] = useState(false)
   const [pdfLoaded, setPdfLoaded] = useState(false)
+  const [resumeImgState, setResumeImgState] = useState<'loading' | 'loaded' | 'error'>('loading')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -52,6 +54,7 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
       setImageStatus('idle')
       setDownloadDone(false)
       setPdfLoaded(false)
+      setResumeImgState('loading')
     }
     dialog.addEventListener('close', handleDialogClose)
     return () => {
@@ -59,6 +62,16 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
       dialog.removeEventListener('close', handleDialogClose)
     }
   }, [dialogRef])
+
+  useEffect(() => {
+    if (mode !== 'paper') return
+    const imgEl = resumeImgRef.current
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+      setResumeImgState('loaded')
+    } else {
+      setResumeImgState('loading')
+    }
+  }, [mode])
 
   const handleClose = () => {
     void closeTopLayerDialog(dialogRef.current)
@@ -329,12 +342,30 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
           </div>
 
           <div className="resume-paper-stage">
-            {hasImage && TRADITIONAL_RESUME_ASSETS.imageUrl ? (
-              <img
-                className="resume-image-sheet"
-                src={TRADITIONAL_RESUME_ASSETS.imageUrl}
-                alt="王骋瑞 June 纸质版简历"
-              />
+            {hasImage && TRADITIONAL_RESUME_ASSETS.imageUrl && resumeImgState !== 'error' ? (
+              <div className="resume-img-wrap">
+                {resumeImgState === 'loading' && (
+                  <div className="resume-pdf-loader" role="status" aria-live="polite">
+                    <div className="orbital-loader orbital-loader--sm" aria-hidden="true">
+                      <span className="orbital-loader-outer" />
+                      <span className="orbital-loader-inner" />
+                      <span className="orbital-loader-core" />
+                    </div>
+                    <span>正在加载高清简历预览…</span>
+                  </div>
+                )}
+                <img
+                  ref={resumeImgRef}
+                  className={`resume-image-sheet ${resumeImgState === 'loaded' ? 'is-ready' : 'is-loading'}`}
+                  src={TRADITIONAL_RESUME_ASSETS.imageUrl}
+                  alt="王骋瑞 June 纸质版简历"
+                  onLoad={() => setResumeImgState('loaded')}
+                  onError={() => {
+                    setPdfLoaded(false)
+                    setResumeImgState('error')
+                  }}
+                />
+              </div>
             ) : hasPdf && TRADITIONAL_RESUME_ASSETS.pdfUrl ? (
               <div className="resume-pdf-wrap">
                 {!pdfLoaded && (

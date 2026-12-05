@@ -1,0 +1,8 @@
+/* Local stylesheet for input-switch-polyfill in Lab 02 (ENGINE / 2026) */
+input[type='checkbox'].switch {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  vertical-align: middle;
+  cursor: pointer;
+}
