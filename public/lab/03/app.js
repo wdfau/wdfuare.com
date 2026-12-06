@@ -16,6 +16,8 @@
     return document.documentElement.getAttribute('data-theme') === 'night';
   }
 
+  var requestBgFrame = null;
+
   function applyTheme(mode, persist) {
     var isNight = mode === 'night';
     document.documentElement.setAttribute('data-theme', isNight ? 'night' : 'day');
@@ -27,6 +29,9 @@
     }
 
     targetThemeValue = isNight ? 1.0 : 0.0;
+    if (requestBgFrame) {
+      requestBgFrame();
+    }
 
     if (persist) {
       try {
@@ -255,9 +260,32 @@
 
     var reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     var reduceMotion = reducedMotionQuery.matches;
+    var rafId = null;
+    var lastNow = performance.now();
+
+    function stopLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function scheduleFrame() {
+      if (rafId !== null || document.hidden) return;
+      lastNow = performance.now();
+      rafId = requestAnimationFrame(renderLoop);
+    }
+
+    requestBgFrame = scheduleFrame;
+
     if (reducedMotionQuery.addEventListener) {
       reducedMotionQuery.addEventListener('change', function (e) {
         reduceMotion = e.matches;
+        if (!reduceMotion) {
+          scheduleFrame();
+        } else if (Math.abs(targetThemeValue - currentThemeValue) <= 0.0005) {
+          stopLoop();
+        }
       });
     }
 
@@ -269,15 +297,26 @@
         window.innerWidth * nextDpr,
         window.innerHeight * nextDpr
       );
+      if (!document.hidden && rafId === null) {
+        renderer.render(scene, camera);
+      }
     }
 
     window.addEventListener('resize', handleResize);
 
-    var lastNow = performance.now();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        scheduleFrame();
+      }
+    });
 
     function renderLoop(now) {
-      requestAnimationFrame(renderLoop);
-      var dt = Math.min((now - lastNow) * 0.001, 0.1);
+      rafId = null;
+      if (document.hidden) return;
+
+      var dt = Math.min(Math.max((now - lastNow) * 0.001, 0), 0.1);
       lastNow = now;
 
       if (!reduceMotion) {
@@ -285,17 +324,30 @@
       }
 
       var diff = targetThemeValue - currentThemeValue;
-      if (Math.abs(diff) > 0.0005) {
+      var themeSettling = Math.abs(diff) > 0.0005;
+      if (themeSettling) {
         currentThemeValue += diff * (1 - Math.exp(-dt * 4.2));
+        if (Math.abs(targetThemeValue - currentThemeValue) <= 0.0005) {
+          currentThemeValue = targetThemeValue;
+          themeSettling = false;
+        }
       } else {
         currentThemeValue = targetThemeValue;
       }
       uniforms.u_theme.value = currentThemeValue;
 
       renderer.render(scene, camera);
+
+      if (!reduceMotion || themeSettling) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
     }
 
-    requestAnimationFrame(renderLoop);
+    if (document.hidden) {
+      renderer.render(scene, camera);
+    } else {
+      scheduleFrame();
+    }
   }
 
   initWebGLBackground();
@@ -435,17 +487,38 @@
 
     var statusResetTimer = null;
     var statusContainer = statusText ? statusText.closest('.status') : null;
+    var statusReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    if (statusText) {
+      statusText.addEventListener('animationend', function () {
+        statusText.classList.remove('is-updating');
+      });
+    }
+
+    function animateStatusSwap() {
+      if (!statusText || statusReducedMotion.matches) return;
+      statusText.classList.remove('is-updating');
+      void statusText.offsetWidth;
+      statusText.classList.add('is-updating');
+    }
 
     function setTransientStatus(message, durationMs, isError) {
       if (!statusText) return;
       clearTimeout(statusResetTimer);
-      statusText.textContent = message;
+      if (statusText.textContent !== message) {
+        statusText.textContent = message;
+        animateStatusSwap();
+      }
       if (statusContainer) {
         statusContainer.classList.toggle('is-error', Boolean(isError));
       }
       if (durationMs > 0) {
         statusResetTimer = setTimeout(function () {
-          statusText.textContent = 'SYSTEM ONLINE. AUTH READY.';
+          var idleMsg = 'SYSTEM ONLINE. AUTH READY.';
+          if (statusText.textContent !== idleMsg) {
+            statusText.textContent = idleMsg;
+            animateStatusSwap();
+          }
           if (statusContainer) {
             statusContainer.classList.remove('is-error');
           }

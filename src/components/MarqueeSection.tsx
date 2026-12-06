@@ -1,11 +1,23 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { AlertCircle, ArrowUpRight, RefreshCw, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { MARQUEE_LAB_ROWS, type MarqueeLabItem } from '../data/portfolio'
+import { canUseFinePointerMotion } from '../utils/motion'
 import {
   bindModalDialogFallbacks,
   closeTopLayerDialog,
   openTopLayerDialog,
 } from '../utils/topLayerDialog'
+
+const SHOWROOM_LABS: MarqueeLabItem[] = (() => {
+  const byNumber = new Map<string, MarqueeLabItem>()
+  for (const item of MARQUEE_LAB_ROWS.flat()) {
+    const existing = byNumber.get(item.labNumber)
+    if (!existing || (item.id.endsWith('-a') && !existing.id.endsWith('-a'))) {
+      byNumber.set(item.labNumber, item)
+    }
+  }
+  return Array.from(byNumber.values()).sort((a, b) => a.labNumber.localeCompare(b.labNumber))
+})()
 
 export function MarqueeSection() {
   const sectionRef = useRef<HTMLElement>(null)
@@ -91,7 +103,7 @@ export function MarqueeSection() {
     videos.forEach((video) => visibilityObserver.observe(video))
 
     const nativeScrollTimeline =
-      CSS.supports('animation-timeline: scroll()') && CSS.supports('animation-range: 0% 100%')
+      CSS.supports('animation-timeline: view()') && CSS.supports('animation-range: entry')
 
     let rafId = 0
     const updatePosition = () => {
@@ -146,6 +158,30 @@ export function MarqueeSection() {
     openTopLayerDialog(dialogRef.current)
   }
 
+  const switchLab = (item: MarqueeLabItem) => {
+    if (activeLab && activeLab.labNumber === item.labNumber) return
+    setLabRetryKey(0)
+    setLabLoadState('loading')
+    setActiveLab(item)
+  }
+
+  const stepLab = (delta: number) => {
+    if (!activeLab || SHOWROOM_LABS.length === 0) return
+    const currentIdx = Math.max(
+      0,
+      SHOWROOM_LABS.findIndex((lab) => lab.labNumber === activeLab.labNumber),
+    )
+    const nextIdx = (currentIdx + delta + SHOWROOM_LABS.length) % SHOWROOM_LABS.length
+    switchLab(SHOWROOM_LABS[nextIdx])
+  }
+
+  const activeShowroomIndex = activeLab
+    ? Math.max(
+        0,
+        SHOWROOM_LABS.findIndex((lab) => lab.labNumber === activeLab.labNumber),
+      )
+    : 0
+
   const retryLab = () => {
     setLabLoadState('loading')
     setLabRetryKey((count) => count + 1)
@@ -182,6 +218,35 @@ export function MarqueeSection() {
     }
 
     setLabLoadState('ready')
+  }
+
+  const handleTilePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!canUseFinePointerMotion()) return
+    const btn = event.currentTarget
+    const rect = btn.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const px = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+    const py = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+    const nx = px * 2 - 1
+    const ny = py * 2 - 1
+    const rotY = nx * 2.6
+    const rotX = -ny * 2.1
+    btn.style.setProperty('--tile-rx', `${rotX.toFixed(2)}deg`)
+    btn.style.setProperty('--tile-ry', `${rotY.toFixed(2)}deg`)
+    btn.style.setProperty('--tile-px', nx.toFixed(3))
+    btn.style.setProperty('--tile-py', ny.toFixed(3))
+    btn.style.setProperty('--sheen-x', `${(px * 100).toFixed(1)}%`)
+    btn.style.setProperty('--sheen-y', `${(py * 100).toFixed(1)}%`)
+  }
+
+  const handleTilePointerLeave = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const btn = event.currentTarget
+    btn.style.setProperty('--tile-rx', '0deg')
+    btn.style.setProperty('--tile-ry', '0deg')
+    btn.style.setProperty('--tile-px', '0')
+    btn.style.setProperty('--tile-py', '0')
+    btn.style.removeProperty('--sheen-x')
+    btn.style.removeProperty('--sheen-y')
   }
 
   return (
@@ -232,6 +297,9 @@ export function MarqueeSection() {
                         })
                       }
                     }}
+                    onPointerMove={handleTilePointerMove}
+                    onPointerLeave={handleTilePointerLeave}
+                    onPointerCancel={handleTilePointerLeave}
                     onClick={() => openLab(item)}
                   >
                     {item.video ? (
@@ -259,6 +327,7 @@ export function MarqueeSection() {
                         draggable={false}
                       />
                     )}
+                    <span className="marquee-tile-sheen" aria-hidden="true" />
                     <span className="marquee-tile-badge" aria-hidden="true">
                       <span className="marquee-tile-info">
                         <span className="marquee-tile-num">{item.labNumber}</span>
@@ -283,6 +352,12 @@ export function MarqueeSection() {
         className="modal-dialog lab-dialog"
         aria-labelledby={headingId}
         {...({ closedby: 'any' } as Record<string, string>)}
+        onKeyDown={(event) => {
+          if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            event.preventDefault()
+            stepLab(event.key === 'ArrowLeft' ? -1 : 1)
+          }
+        }}
       >
         {activeLab && (
           <div className="lab-dialog-shell">
@@ -295,6 +370,52 @@ export function MarqueeSection() {
                   <h2 id={headingId}>{activeLab.title}</h2>
                   <p className="lab-dialog-summary">{activeLab.summary}</p>
                 </div>
+              </div>
+
+              <div className="lab-switcher" role="group" aria-label="切换交互实验">
+                <button
+                  type="button"
+                  className="lab-switcher-arrow"
+                  aria-label="上一个交互实验"
+                  title="上一个实验 (Alt + ←)"
+                  onClick={() => stepLab(-1)}
+                >
+                  <ChevronLeft size={15} aria-hidden="true" />
+                </button>
+
+                <div className="lab-switcher-pills">
+                  {SHOWROOM_LABS.map((lab) => {
+                    const isActive = lab.labNumber === activeLab.labNumber
+                    return (
+                      <button
+                        key={lab.labNumber}
+                        type="button"
+                        className={`lab-switcher-pill ${isActive ? 'is-active' : ''}`}
+                        aria-label={`切换到 LAB ${lab.labNumber}: ${lab.title}`}
+                        aria-pressed={isActive}
+                        title={`${lab.labNumber} · ${lab.title}`}
+                        onClick={() => switchLab(lab)}
+                      >
+                        {lab.labNumber}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <span className="lab-switcher-compact" aria-live="polite">
+                  {SHOWROOM_LABS[activeShowroomIndex]?.labNumber ?? activeLab.labNumber} /{' '}
+                  {String(SHOWROOM_LABS.length).padStart(2, '0')}
+                </span>
+
+                <button
+                  type="button"
+                  className="lab-switcher-arrow"
+                  aria-label="下一个交互实验"
+                  title="下一个实验 (Alt + →)"
+                  onClick={() => stepLab(1)}
+                >
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
               </div>
 
               <div className="lab-dialog-actions">

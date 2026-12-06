@@ -64,6 +64,12 @@
         background: var(--ink);
       }
 
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+
       body {
         margin: 0;
         min-height: 100vh;
@@ -71,6 +77,11 @@
         color: var(--silver);
         font-family: 'Kanit', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
         -webkit-font-smoothing: antialiased;
+      }
+
+      :focus-visible {
+        outline: 2.5px solid #aa85ff;
+        outline-offset: 4px;
       }
 
       /* Top sticky bar */
@@ -82,6 +93,13 @@
         background: rgba(12, 12, 14, 0.84);
         backdrop-filter: blur(18px);
         -webkit-backdrop-filter: blur(18px);
+        transition: background-color 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+      }
+
+      .topbar.is-scrolled {
+        background: rgba(12, 12, 14, 0.92);
+        border-bottom-color: rgba(215, 226, 234, 0.16);
+        box-shadow: 0 14px 36px -22px rgba(0, 0, 0, 0.9);
       }
 
       .topbar-progress {
@@ -94,7 +112,20 @@
         transform: scaleX(0);
         background: linear-gradient(90deg, #165dff 0%, #9333ea 58%, #ea580c 100%);
         pointer-events: none;
-        transition: transform 0.12s linear;
+        will-change: transform;
+      }
+
+      @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+        .topbar-progress {
+          animation: qb-reader-progress linear both;
+          animation-timeline: scroll(root block);
+          animation-range: 0% 100%;
+        }
+      }
+
+      @keyframes qb-reader-progress {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
       }
 
       .topbar-inner {
@@ -137,6 +168,17 @@
         background: rgba(215, 226, 234, 0.12);
         border-color: rgba(215, 226, 234, 0.48);
         color: #ffffff;
+      }
+
+      .brand-back-arrow {
+        display: inline-block;
+        transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .brand-back:hover .brand-back-arrow {
+          transform: translateX(-2px);
+        }
       }
 
       .title-stack {
@@ -184,14 +226,33 @@
         font-weight: 500;
         text-decoration: none;
         white-space: nowrap;
-        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, filter 0.2s ease;
       }
 
-      .action-pill:hover {
-        background: rgba(215, 226, 234, 0.12);
-        border-color: rgba(215, 226, 234, 0.5);
-        color: #ffffff;
-        transform: translateY(-1px);
+      @media (hover: hover) and (pointer: fine) {
+        .action-pill:hover {
+          background: rgba(215, 226, 234, 0.12);
+          border-color: rgba(215, 226, 234, 0.5);
+          color: #ffffff;
+        }
+      }
+
+      @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        .action-pill:hover {
+          transform: translateY(-1px);
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .brand-back:active,
+        .action-pill:active,
+        .zoom-btn:active {
+          transform: scale(0.965);
+        }
+
+        .zoom-edge:active {
+          transform: translate(0, -50%) scale(0.94);
+        }
       }
 
       .action-pill--primary {
@@ -200,9 +261,11 @@
         color: #ffffff;
       }
 
-      .action-pill--primary:hover {
-        border-color: #ffffff;
-        filter: brightness(1.08);
+      @media (hover: hover) and (pointer: fine) {
+        .action-pill--primary:hover {
+          border-color: #ffffff;
+          filter: brightness(1.08);
+        }
       }
 
       /* Centered editorial shell: left frameless TOC + horizontally centered slide stream */
@@ -363,6 +426,16 @@
         color: #ffffff;
       }
 
+      .toc-kbd-hint {
+        margin: -6px 0 0;
+        padding-left: 16px;
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        color: rgba(215, 226, 234, 0.28);
+        user-select: none;
+      }
+
       /* Vertical 16-slide editorial stream */
       .deck {
         grid-column: 2;
@@ -390,6 +463,431 @@
         background: linear-gradient(120deg, #14161c 0%, #1d212b 45%, #14161c 100%);
         background-size: 220% 100%;
         box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.85);
+        cursor: zoom-in;
+        transition: border-color 0.26s ease, box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .slide-frame::after {
+        content: '点击放大 ⤢';
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(12, 12, 16, 0.72);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: rgba(244, 247, 250, 0.92);
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        opacity: 0;
+        transform: translateY(-4px);
+        pointer-events: none;
+        transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .slide-frame:hover,
+        .slide-frame:focus-visible {
+          border-color: rgba(215, 226, 234, 0.34);
+          box-shadow: 0 28px 66px -26px rgba(0, 0, 0, 0.92);
+        }
+
+        .slide-frame:hover::after,
+        .slide-frame:focus-visible::after {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        @supports ((animation-timeline: view()) and (animation-range: entry)) {
+          .slide:not(:first-child) .slide-frame {
+            animation: slide-frame-enter linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 32%;
+          }
+        }
+      }
+
+      @keyframes slide-frame-enter {
+        from {
+          opacity: 0.68;
+          transform: translateY(18px) scale(0.988);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      /* Fullscreen Click-to-Zoom Dialog */
+      dialog.zoom-dialog {
+        margin: auto;
+        padding: 0;
+        width: min(96vw, 1580px);
+        max-width: min(96vw, 1580px);
+        max-height: 94svh;
+        border: 1px solid rgba(215, 226, 234, 0.16);
+        border-radius: 20px;
+        background: rgba(14, 15, 19, 0.96);
+        color: var(--silver);
+        overflow: hidden;
+        opacity: 0;
+        transition-property: opacity, transform, display, overlay;
+        transition-duration: 0.26s;
+        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+        transition-behavior: allow-discrete;
+      }
+
+      dialog.zoom-dialog:modal {
+        overscroll-behavior: contain;
+      }
+
+      dialog.zoom-dialog::backdrop {
+        background-color: rgba(4, 5, 8, 0);
+        backdrop-filter: blur(0px);
+        transition-property: background-color, backdrop-filter, display, overlay;
+        transition-duration: 0.26s;
+        transition-timing-function: ease-out;
+        transition-behavior: allow-discrete;
+      }
+
+      dialog.zoom-dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      dialog.zoom-dialog[open]:where(:not([data-closing])) {
+        opacity: 1;
+      }
+
+      dialog.zoom-dialog[open]:where(:not([data-closing]))::backdrop {
+        background-color: rgba(4, 5, 8, 0.88);
+        backdrop-filter: blur(12px);
+      }
+
+      @starting-style {
+        dialog.zoom-dialog[open]:where(:not([data-closing])) {
+          opacity: 0;
+        }
+        dialog.zoom-dialog[open]:where(:not([data-closing]))::backdrop {
+          background-color: rgba(4, 5, 8, 0);
+          backdrop-filter: blur(0px);
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        dialog.zoom-dialog {
+          transform: scale(0.96) translateY(8px);
+        }
+        dialog.zoom-dialog[open]:where(:not([data-closing])) {
+          transform: scale(1) translateY(0);
+        }
+        @starting-style {
+          dialog.zoom-dialog[open]:where(:not([data-closing])) {
+            transform: scale(0.96) translateY(8px);
+          }
+        }
+      }
+
+      .zoom-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 12px 18px;
+        border-bottom: 1px solid rgba(215, 226, 234, 0.12);
+        background: rgba(12, 12, 15, 0.9);
+        flex: none;
+      }
+
+      .zoom-meta {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .zoom-counter {
+        flex: none;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        font-variant-numeric: tabular-nums;
+        color: #93c5fd;
+      }
+
+      .zoom-caption {
+        margin: 0;
+        font-size: 0.84rem;
+        color: var(--silver);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .zoom-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+
+      .zoom-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1px solid rgba(215, 226, 234, 0.22);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--silver);
+        font-size: 1rem;
+        cursor: pointer;
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      }
+
+      .zoom-btn:hover {
+        background: rgba(215, 226, 234, 0.14);
+        border-color: rgba(215, 226, 234, 0.5);
+        color: #ffffff;
+      }
+
+      .zoom-btn--scale {
+        width: auto;
+        min-width: 48px;
+        padding: 0 11px;
+        font-size: 0.72rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.04em;
+      }
+
+      .zoom-btn--scale.is-active {
+        border-color: rgba(147, 197, 253, 0.65);
+        background: rgba(22, 93, 255, 0.24);
+        color: #dbeafe;
+      }
+
+      .zoom-stage {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: clamp(10px, 1.8vw, 22px);
+        background: #0a0b0f;
+        touch-action: pan-y;
+      }
+
+      .zoom-edge {
+        position: absolute;
+        top: 50%;
+        z-index: 3;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(12, 12, 16, 0.68);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: #f4f7fa;
+        font-size: 1.35rem;
+        line-height: 1;
+        cursor: pointer;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+        opacity: 0;
+        transition: opacity 0.24s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .zoom-edge--prev {
+        left: 16px;
+        transform: translate(-6px, -50%);
+      }
+
+      .zoom-edge--next {
+        right: 16px;
+        transform: translate(6px, -50%);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .zoom-edge {
+          display: inline-flex;
+        }
+
+        .zoom-stage:not(.is-zoomed):hover .zoom-edge {
+          opacity: 0.92;
+          transform: translate(0, -50%);
+        }
+
+        .zoom-stage.is-zoomed .zoom-edge {
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        .zoom-edge:hover {
+          opacity: 1;
+          background: rgba(20, 22, 30, 0.92);
+          border-color: rgba(255, 255, 255, 0.44);
+        }
+      }
+
+      .zoom-img {
+        display: block;
+        max-width: 100%;
+        max-height: calc(94svh - 144px);
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        border-radius: 12px;
+        box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+        cursor: zoom-in;
+        transform: scale(1);
+        transform-origin: 50% 50%;
+        will-change: transform;
+        transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+        user-select: none;
+      }
+
+      .zoom-img.is-zoomed {
+        cursor: zoom-out;
+        transform: scale(1.65);
+      }
+
+      .zoom-foot {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 8px 18px 10px;
+        border-top: 1px solid rgba(215, 226, 234, 0.1);
+        background: rgba(12, 12, 15, 0.9);
+        flex: none;
+        position: relative;
+      }
+
+      .zoom-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+      }
+
+      .zoom-dot {
+        position: relative;
+        display: grid;
+        align-items: center;
+        width: 16px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        cursor: pointer;
+        transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .zoom-dot::after {
+        content: attr(data-tip);
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 8px);
+        z-index: 12;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(14, 15, 20, 0.94);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: #f4f7fa;
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+        pointer-events: none;
+        opacity: 0;
+        transform: translate(-50%, 4px);
+        transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .zoom-dot:hover::after,
+        .zoom-dot:focus-visible::after {
+          opacity: 1;
+          transform: translate(-50%, 0);
+        }
+      }
+
+      .zoom-dot::before {
+        content: '';
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(215, 226, 234, 0.22);
+        transition: background-color 0.22s ease;
+      }
+
+      .zoom-dot:hover::before {
+        background: rgba(215, 226, 234, 0.56);
+      }
+
+      .zoom-dot.is-active {
+        width: 28px;
+      }
+
+      .zoom-dot.is-active::before {
+        background: linear-gradient(90deg, #60a5fa, #ffffff, #c084fc);
+      }
+
+      .zoom-kbd-hint {
+        position: absolute;
+        right: 18px;
+        font-size: 0.7rem;
+        color: rgba(215, 226, 234, 0.34);
+        letter-spacing: 0.04em;
+        user-select: none;
+      }
+
+      @media (max-width: 767px) {
+        .zoom-kbd-hint {
+          display: none;
+        }
+        .zoom-dot {
+          width: 11px;
+        }
+        .zoom-dot.is-active {
+          width: 22px;
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .zoom-img.is-anim-next {
+          animation: zoom-slide-next 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .zoom-img.is-anim-prev {
+          animation: zoom-slide-prev 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+      }
+
+      @keyframes zoom-slide-next {
+        from { opacity: 0.2; transform: translateX(24px) scale(0.99); }
+        to { opacity: 1; transform: translateX(0) scale(1); }
+      }
+
+      @keyframes zoom-slide-prev {
+        from { opacity: 0.2; transform: translateX(-24px) scale(0.99); }
+        to { opacity: 1; transform: translateX(0) scale(1); }
       }
 
       .slide-frame img {
@@ -414,6 +912,7 @@
         font-size: 0.82rem;
         line-height: 1.5;
         color: var(--muted);
+        transition: color 0.28s ease;
       }
 
       .slide-index {
@@ -423,6 +922,19 @@
         letter-spacing: 0.12em;
         font-variant-numeric: tabular-nums;
         color: var(--subtle);
+        transition: color 0.28s ease;
+      }
+
+      .slide.is-current .slide-frame {
+        border-color: rgba(215, 226, 234, 0.24);
+      }
+
+      .slide.is-current .slide-caption {
+        color: rgba(215, 226, 234, 0.92);
+      }
+
+      .slide.is-current .slide-index {
+        color: #93c5fd;
       }
 
       /* Minimal quiet colophon after Merci */
@@ -499,6 +1011,7 @@
 
         .toc-kicker,
         .toc-top-btn,
+        .toc-kbd-hint,
         .toc-nav::before,
         .toc-trail,
         .toc-glow {
@@ -594,11 +1107,21 @@
         html {
           scroll-behavior: auto;
         }
+        .slide-frame,
+        .slide-frame::after,
         .slide-frame img,
+        .zoom-img,
+        .zoom-edge,
+        .zoom-dot,
+        .zoom-dot::after,
         .topbar-progress,
         .toc-glow,
         .toc-trail {
           transition: none;
+        }
+        dialog.zoom-dialog,
+        dialog.zoom-dialog::backdrop {
+          transition-duration: 0.1s;
         }
       }
     </style>
@@ -607,7 +1130,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="topbar-left">
-          <a class="brand-back" href="../../#projects">← 返回主站</a>
+          <a class="brand-back" href="../../#projects"><span class="brand-back-arrow" aria-hidden="true">←</span> 返回主站</a>
           <div class="title-stack">
             <h1>Quota Board</h1>
             <span class="title-meta">Desktop Tool · UI/UX · 2026</span>
@@ -662,6 +1185,7 @@
         </nav>
 
         <a class="toc-top-btn" href="#slide-1">回到顶部 ↑</a>
+        <p class="toc-kbd-hint" aria-hidden="true">↑ / ↓ 翻页 · 点击放大</p>
       </aside>
 
       <main class="deck" aria-label="Quota Board 16 页完整展示">
@@ -944,6 +1468,30 @@
       </main>
     </div>
 
+    <dialog class="zoom-dialog" id="zoomDialog" aria-label="Quota Board 幻灯片放大查看">
+      <div class="zoom-bar">
+        <div class="zoom-meta">
+          <span class="zoom-counter" id="zoomCounter">01 / 16</span>
+          <p class="zoom-caption" id="zoomCaption"></p>
+        </div>
+        <div class="zoom-actions">
+          <button type="button" class="zoom-btn zoom-btn--scale" id="zoomScaleBtn" aria-label="切换 1.65 倍细节放大" aria-pressed="false" title="点击或按 Z 切换 1.65× 放大">1×</button>
+          <button type="button" class="zoom-btn" id="zoomPrev" aria-label="上一页">‹</button>
+          <button type="button" class="zoom-btn" id="zoomNext" aria-label="下一页">›</button>
+          <button type="button" class="zoom-btn" id="zoomClose" aria-label="关闭放大视图">✕</button>
+        </div>
+      </div>
+      <div class="zoom-stage" id="zoomStage">
+        <button type="button" class="zoom-edge zoom-edge--prev" id="zoomEdgePrev" aria-label="上一页" tabindex="-1">‹</button>
+        <img class="zoom-img" id="zoomImg" src="" alt="" draggable="false" />
+        <button type="button" class="zoom-edge zoom-edge--next" id="zoomEdgeNext" aria-label="下一页" tabindex="-1">›</button>
+      </div>
+      <div class="zoom-foot">
+        <div class="zoom-dots" id="zoomDots" role="group" aria-label="选择幻灯片页码"></div>
+        <span class="zoom-kbd-hint" aria-hidden="true">点击图片 1.65× · ← / → 切页 · ESC 退出</span>
+      </div>
+    </dialog>
+
     <script>
       (() => {
         const imgs = document.querySelectorAll('.slide-frame img')
@@ -982,6 +1530,7 @@
         const tocTrailEl = document.getElementById('tocTrail')
         const tocLinks = Array.from(document.querySelectorAll('.toc-link'))
         const slides = Array.from(document.querySelectorAll('.slide'))
+        let currentSlideNum = 1
 
         const syncSpineGlow = (activeLink, instant = false) => {
           if (!activeLink || !tocGlowEl || !tocTrailEl) return
@@ -1001,10 +1550,21 @@
           }
         }
 
+        const hasNativeScrollProgress =
+          Boolean(window.CSS?.supports?.('animation-timeline: scroll()') && window.CSS?.supports?.('animation-range: 0% 100%'))
+        let hasSyncedSlide = false
+        let lastActiveLink = null
+
         const setActiveSlide = (slideNum, instantGlow = false) => {
+          if (hasSyncedSlide && !instantGlow && slideNum === currentSlideNum) return
+          hasSyncedSlide = true
+          currentSlideNum = slideNum
           if (counterEl) {
             counterEl.textContent = `${String(slideNum).padStart(2, '0')} / ${slides.length}`
           }
+          slides.forEach((slide, i) => {
+            slide.classList.toggle('is-current', i + 1 === slideNum)
+          })
           let activeLink = tocLinks[0]
           tocLinks.forEach((link) => {
             const [start, end] = (link.dataset.range || '1-1').split('-').map(Number)
@@ -1012,7 +1572,19 @@
             link.classList.toggle('is-active', active)
             if (active) activeLink = link
           })
-          syncSpineGlow(activeLink, instantGlow)
+          const chapterChanged = activeLink !== lastActiveLink
+          lastActiveLink = activeLink
+          if (chapterChanged || instantGlow) {
+            syncSpineGlow(activeLink, instantGlow)
+            if (window.innerWidth <= 1080 && activeLink && !instantGlow) {
+              const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              activeLink.scrollIntoView({
+                behavior: reduced ? 'auto' : 'smooth',
+                inline: 'center',
+                block: 'nearest',
+              })
+            }
+          }
         }
 
         const scrollToSlide = (targetEl, instant = false) => {
@@ -1062,7 +1634,10 @@
         const updateFromScroll = (instantGlow = false) => {
           const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
           const y = window.scrollY
-          if (progressEl) {
+          if (topbarEl) {
+            topbarEl.classList.toggle('is-scrolled', y > 18)
+          }
+          if (progressEl && !hasNativeScrollProgress) {
             const ratio = Math.min(1, Math.max(0, y / maxScroll))
             progressEl.style.transform = `scaleX(${ratio.toFixed(4)})`
           }
@@ -1114,6 +1689,361 @@
           }
           updateFromScroll(true)
         }
+
+        // Click-to-zoom fullscreen dialog + keyboard slide jumping
+        const zoomDialog = document.getElementById('zoomDialog')
+        const zoomStage = document.getElementById('zoomStage')
+        const zoomImg = document.getElementById('zoomImg')
+        const zoomCounter = document.getElementById('zoomCounter')
+        const zoomCaption = document.getElementById('zoomCaption')
+        const zoomScaleBtn = document.getElementById('zoomScaleBtn')
+        const zoomPrev = document.getElementById('zoomPrev')
+        const zoomNext = document.getElementById('zoomNext')
+        const zoomEdgePrev = document.getElementById('zoomEdgePrev')
+        const zoomEdgeNext = document.getElementById('zoomEdgeNext')
+        const zoomClose = document.getElementById('zoomClose')
+        const zoomDotsEl = document.getElementById('zoomDots')
+        let zoomSlideNum = 1
+        let zoomOpenedNum = 1
+        let isDetailZoomed = false
+        let zoomLoadToken = 0
+        let cachedStageRect = null
+        let panRafId = 0
+        let pendingPanX = 50
+        let pendingPanY = 50
+        const zoomDotButtons = []
+
+        // Lazy runtime probe for discrete `display` transitions (Firefox bug 1882408)
+        let supportsDisplayTransition
+        const canTransitionDisplay = () => {
+          if (supportsDisplayTransition !== undefined) return supportsDisplayTransition
+          if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+            return false
+          }
+          const probe = document.createElement('div')
+          probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;'
+          document.body.appendChild(probe)
+          void getComputedStyle(probe).display
+          probe.style.display = 'none'
+          supportsDisplayTransition = getComputedStyle(probe).display === 'block'
+          probe.remove()
+          return supportsDisplayTransition
+        }
+        const supportsTopLayerExit = () =>
+          Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay())
+
+        const closeZoomDialog = async () => {
+          if (!zoomDialog || !zoomDialog.open) return
+          if (!supportsTopLayerExit()) {
+            if (zoomDialog.hasAttribute('data-closing')) return
+            zoomDialog.setAttribute('data-closing', '')
+            const anims = zoomDialog.getAnimations({ subtree: true })
+            if (anims.length > 0) {
+              await Promise.race([
+                Promise.allSettled(anims.map((a) => a.finished)),
+                new Promise((r) => setTimeout(r, 600)),
+              ])
+            }
+            if (!zoomDialog.hasAttribute('data-closing')) return
+            zoomDialog.removeAttribute('data-closing')
+          }
+          zoomDialog.close()
+        }
+
+        const setDetailZoom = (nextZoom, originX = 50, originY = 50, resetOrigin = false) => {
+          isDetailZoomed = Boolean(nextZoom)
+          if (panRafId) {
+            window.cancelAnimationFrame(panRafId)
+            panRafId = 0
+          }
+          if (zoomImg) {
+            if (isDetailZoomed) {
+              cachedStageRect = zoomStage ? zoomStage.getBoundingClientRect() : null
+              zoomImg.style.transformOrigin = `${originX.toFixed(1)}% ${originY.toFixed(1)}%`
+            } else {
+              cachedStageRect = null
+              // Preserve current transformOrigin while shrinking back to scale(1) to prevent origin teleport!
+              if (resetOrigin) zoomImg.style.transformOrigin = '50% 50%'
+            }
+            zoomImg.classList.toggle('is-zoomed', isDetailZoomed)
+          }
+          if (zoomStage) {
+            zoomStage.classList.toggle('is-zoomed', isDetailZoomed)
+          }
+          if (zoomScaleBtn) {
+            zoomScaleBtn.textContent = isDetailZoomed ? '1.65×' : '1×'
+            zoomScaleBtn.classList.toggle('is-active', isDetailZoomed)
+            zoomScaleBtn.setAttribute('aria-pressed', String(isDetailZoomed))
+          }
+        }
+
+        const getShortTip = (idx, rawCaption) => {
+          const num = String(idx + 1).padStart(2, '0')
+          const parts = (rawCaption || '')
+            .split('·')
+            .map((p) => p.trim())
+            .filter(Boolean)
+          if (parts.length === 0) return num
+          if (parts[0].startsWith('Challenge') && parts[1]) {
+            return `${num} · ${parts[1].split('：')[0].trim()}`
+          }
+          return `${num} · ${parts[0]}`
+        }
+
+        if (zoomDotsEl) {
+          slides.forEach((slideEl, idx) => {
+            const capText = slideEl?.querySelector('.slide-caption span:first-child')?.textContent || ''
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.className = 'zoom-dot'
+            btn.setAttribute('data-tip', getShortTip(idx, capText))
+            btn.setAttribute('aria-label', `查看第 ${idx + 1} 页（共 ${slides.length} 页）`)
+            btn.addEventListener('click', () => {
+              const targetNum = idx + 1
+              const dir = targetNum === zoomSlideNum ? 0 : targetNum > zoomSlideNum ? 1 : -1
+              renderZoomSlide(targetNum, dir)
+            })
+            zoomDotsEl.appendChild(btn)
+            zoomDotButtons.push(btn)
+          })
+        }
+
+        const renderZoomSlide = (slideNum, dir = 0) => {
+          setDetailZoom(false, 50, 50, true)
+          const idx = ((slideNum - 1 + slides.length) % slides.length)
+          zoomSlideNum = idx + 1
+          const slideEl = slides[idx]
+          const imgEl = slideEl?.querySelector('img')
+          const capEl = slideEl?.querySelector('.slide-caption span:first-child')
+          if (!imgEl || !zoomImg) return
+
+          const token = ++zoomLoadToken
+          const targetSrc = imgEl.currentSrc || imgEl.src
+          const playEnter = () => {
+            if (token !== zoomLoadToken || dir === 0 || !zoomImg) return
+            zoomImg.classList.remove('is-anim-next', 'is-anim-prev')
+            void zoomImg.offsetWidth
+            zoomImg.classList.add(dir > 0 ? 'is-anim-next' : 'is-anim-prev')
+          }
+
+          zoomImg.classList.remove('is-anim-next', 'is-anim-prev')
+          if (zoomCounter) {
+            zoomCounter.textContent = `${String(zoomSlideNum).padStart(2, '0')} / ${slides.length}`
+          }
+          if (zoomCaption) {
+            zoomCaption.textContent = capEl ? capEl.textContent : ''
+          }
+          zoomDotButtons.forEach((dotBtn, dotIdx) => {
+            const active = dotIdx === idx
+            dotBtn.classList.toggle('is-active', active)
+            dotBtn.setAttribute('aria-pressed', String(active))
+          })
+
+          zoomImg.src = targetSrc
+          zoomImg.alt = imgEl.alt
+          if (dir !== 0) {
+            if (zoomImg.complete && zoomImg.naturalWidth > 0) {
+              playEnter()
+            } else if (typeof zoomImg.decode === 'function') {
+              zoomImg.decode().then(playEnter).catch(playEnter)
+            } else {
+              zoomImg.addEventListener('load', playEnter, { once: true })
+            }
+          }
+
+          // Preload immediate neighbors for instant flipping
+          const nextImg = slides[(idx + 1) % slides.length]?.querySelector('img')
+          const prevImg = slides[(idx - 1 + slides.length) % slides.length]?.querySelector('img')
+          ;[nextImg, prevImg].forEach((neighbor) => {
+            if (!neighbor) return
+            const pre = new Image()
+            pre.decoding = 'async'
+            pre.src = neighbor.currentSrc || neighbor.src
+          })
+        }
+
+        const openZoom = (slideNum) => {
+          if (!zoomDialog || typeof zoomDialog.showModal !== 'function') return
+          zoomDialog.removeAttribute('data-closing')
+          zoomOpenedNum = slideNum
+          renderZoomSlide(slideNum, 0)
+          if (!zoomDialog.open) zoomDialog.showModal()
+        }
+
+        slides.forEach((slideEl) => {
+          const frame = slideEl.querySelector('.slide-frame')
+          const slideNum = Number(slideEl.getAttribute('data-slide') || '1')
+          if (!frame) return
+          frame.setAttribute('tabindex', '0')
+          frame.setAttribute('role', 'button')
+          frame.setAttribute('aria-label', `放大查看第 ${slideNum} 页`)
+          frame.addEventListener('click', () => openZoom(slideNum))
+          frame.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              openZoom(slideNum)
+            }
+          })
+        })
+
+        zoomScaleBtn?.addEventListener('click', () => setDetailZoom(!isDetailZoomed, 50, 50))
+        zoomPrev?.addEventListener('click', () => renderZoomSlide(zoomSlideNum - 1, -1))
+        zoomNext?.addEventListener('click', () => renderZoomSlide(zoomSlideNum + 1, 1))
+        zoomEdgePrev?.addEventListener('click', () => renderZoomSlide(zoomSlideNum - 1, -1))
+        zoomEdgeNext?.addEventListener('click', () => renderZoomSlide(zoomSlideNum + 1, 1))
+        zoomClose?.addEventListener('click', () => {
+          void closeZoomDialog()
+        })
+
+        zoomImg?.addEventListener('click', (event) => {
+          if (isDetailZoomed) {
+            setDetailZoom(false)
+            return
+          }
+          const rect = zoomImg.getBoundingClientRect()
+          if (rect.width <= 0 || rect.height <= 0) {
+            setDetailZoom(true, 50, 50)
+            return
+          }
+          const ox = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100))
+          const oy = Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100))
+          setDetailZoom(true, ox, oy)
+        })
+
+        const flushPan = () => {
+          panRafId = 0
+          if (!isDetailZoomed || !zoomImg) return
+          zoomImg.style.transformOrigin = `${pendingPanX.toFixed(1)}% ${pendingPanY.toFixed(1)}%`
+        }
+
+        window.addEventListener(
+          'resize',
+          () => {
+            if (isDetailZoomed && zoomStage) {
+              cachedStageRect = zoomStage.getBoundingClientRect()
+            }
+          },
+          { passive: true },
+        )
+
+        zoomStage?.addEventListener(
+          'pointermove',
+          (event) => {
+            if (!isDetailZoomed || !zoomImg || event.pointerType === 'touch') return
+            const rect = cachedStageRect || zoomStage.getBoundingClientRect()
+            cachedStageRect = rect
+            if (rect.width <= 0 || rect.height <= 0) return
+            const rawX = (event.clientX - rect.left) / rect.width
+            const rawY = (event.clientY - rect.top) / rect.height
+            pendingPanX = Math.max(0, Math.min(100, ((rawX - 0.08) / 0.84) * 100))
+            pendingPanY = Math.max(0, Math.min(100, ((rawY - 0.08) / 0.84) * 100))
+            if (!panRafId) panRafId = window.requestAnimationFrame(flushPan)
+          },
+          { passive: true },
+        )
+
+        zoomDialog?.addEventListener('cancel', (event) => {
+          if (supportsTopLayerExit()) return
+          event.preventDefault()
+          void closeZoomDialog()
+        })
+
+        zoomDialog?.addEventListener('click', (event) => {
+          if (event.target !== zoomDialog) return
+          const rect = zoomDialog.getBoundingClientRect()
+          const inside =
+            rect.top <= event.clientY &&
+            event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX &&
+            event.clientX <= rect.left + rect.width
+          if (!inside) void closeZoomDialog()
+        })
+
+        zoomDialog?.addEventListener('close', () => {
+          setDetailZoom(false, 50, 50, true)
+          if (zoomSlideNum !== zoomOpenedNum) {
+            const target = slides[zoomSlideNum - 1]
+            if (target) {
+              if (history.replaceState) {
+                history.replaceState(null, '', `#slide-${zoomSlideNum}`)
+              }
+              scrollToSlide(target, false)
+            }
+          }
+        })
+
+        let zoomTouchStart = null
+        zoomStage?.addEventListener(
+          'touchstart',
+          (event) => {
+            if (event.touches.length !== 1) return
+            zoomTouchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY }
+          },
+          { passive: true },
+        )
+        zoomStage?.addEventListener(
+          'touchend',
+          (event) => {
+            if (!zoomTouchStart || event.changedTouches.length !== 1) return
+            const dx = event.changedTouches[0].clientX - zoomTouchStart.x
+            const dy = event.changedTouches[0].clientY - zoomTouchStart.y
+            zoomTouchStart = null
+            if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+              renderZoomSlide(zoomSlideNum + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1)
+            }
+          },
+          { passive: true },
+        )
+
+        const jumpToSlideNum = (nextNum) => {
+          const clamped = Math.max(1, Math.min(slides.length, nextNum))
+          const target = slides[clamped - 1]
+          if (!target) return
+          if (history.replaceState) {
+            history.replaceState(null, '', `#slide-${clamped}`)
+          }
+          scrollToSlide(target, false)
+        }
+
+        window.addEventListener('keydown', (event) => {
+          if (event.metaKey || event.ctrlKey || event.altKey) return
+          const activeTag = document.activeElement?.tagName
+          if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return
+
+          if (zoomDialog?.open) {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault()
+              renderZoomSlide(zoomSlideNum - 1, -1)
+            } else if (event.key === 'ArrowRight' || event.key === ' ') {
+              event.preventDefault()
+              renderZoomSlide(zoomSlideNum + 1, 1)
+            } else if (event.key === 'Home') {
+              event.preventDefault()
+              renderZoomSlide(1, -1)
+            } else if (event.key === 'End') {
+              event.preventDefault()
+              renderZoomSlide(slides.length, 1)
+            } else if (event.key === 'z' || event.key === 'Z') {
+              event.preventDefault()
+              setDetailZoom(!isDetailZoomed, 50, 50)
+            }
+            return
+          }
+
+          if (event.key === 'ArrowDown' || event.key === 'j') {
+            event.preventDefault()
+            jumpToSlideNum(currentSlideNum + 1)
+          } else if (event.key === 'ArrowUp' || event.key === 'k') {
+            event.preventDefault()
+            jumpToSlideNum(currentSlideNum - 1)
+          } else if (event.key === 'Home') {
+            event.preventDefault()
+            jumpToSlideNum(1)
+          } else if (event.key === 'End') {
+            event.preventDefault()
+            jumpToSlideNum(slides.length)
+          }
+        })
 
         applyInitialHash()
         window.addEventListener('load', () => {

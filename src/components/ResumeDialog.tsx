@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
 import { CAPABILITIES, CONTACT_EMAIL, CONTACT_PHONE, CONTACT_PHONE_NOTE, RESUME_PROFILE } from '../data/portfolio'
 import { TRADITIONAL_RESUME_ASSETS } from '../data/resumeAssets.generated'
 import { copyText } from '../utils/clipboard'
+import { resetMagneticSurface, updateMagneticSurface } from '../utils/motion'
 import {
   copyResumeAsImage,
   getResumePngBlob,
@@ -236,10 +237,19 @@ export function ResumeDialog({ dialogRef }: ResumeDialogProps) {
               <button
                 type="button"
                 className="contact-button"
+                onPointerMove={(event: ReactPointerEvent<HTMLButtonElement>) =>
+                  updateMagneticSurface(event, 6, 4)
+                }
+                onPointerLeave={(event: ReactPointerEvent<HTMLButtonElement>) =>
+                  resetMagneticSurface(event.currentTarget)
+                }
+                onBlur={(event) => resetMagneticSurface(event.currentTarget)}
                 onClick={() => setMode('paper')}
               >
-                <FileText size={16} aria-hidden="true" />
-                <span>纸质版简历 PDF</span>
+                <span className="contact-button-label">
+                  <FileText size={16} aria-hidden="true" />
+                  <span>纸质版简历 PDF</span>
+                </span>
               </button>
             </div>
           </div>

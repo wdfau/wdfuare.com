@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw, Sparkles, X } from 'lucide-react'
 import { PROJECTS, type ProjectCoverTile, type ProjectItem } from '../data/portfolio'
+import { canUseFinePointerMotion } from '../utils/motion'
 import {
   bindModalDialogFallbacks,
   closeTopLayerDialog,
@@ -9,26 +10,93 @@ import {
 } from '../utils/topLayerDialog'
 import { FadeIn } from './FadeIn'
 
+const DESKTOP_DECK_QUERY = '(min-width: 640px) and (min-height: 521px)'
+
 interface ProjectCardProps {
   project: ProjectItem
   index: number
   total: number
   progress: MotionValue<number>
+  isDesktopDeck: boolean
   onContact: () => void
 }
 
-function ProjectCard({ project, index, total, progress, onContact }: ProjectCardProps) {
+function getSlideDotTip(index: number, caption: string): string {
+  const num = String(index + 1).padStart(2, '0')
+  const parts = caption.split('·').map((part) => part.trim()).filter(Boolean)
+  if (parts.length === 0) return num
+  if (parts[0].startsWith('Challenge') && parts[1]) {
+    const shortSub = parts[1].split('：')[0].trim()
+    return `${num} · ${shortSub}`
+  }
+  return `${num} · ${parts[0]}`
+}
+
+function ProjectCard({
+  project,
+  index,
+  total,
+  progress,
+  isDesktopDeck,
+  onContact,
+}: ProjectCardProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const viewerImgRef = useRef<HTMLImageElement>(null)
   const headingId = useId()
   const [selected, setSelected] = useState(0)
+  const [slideDir, setSlideDir] = useState<-1 | 0 | 1>(0)
   const [isViewerOpen, setIsViewerOpen] = useState(false)
   const [imgStatus, setImgStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [imgRetryKey, setImgRetryKey] = useState(0)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const prefersReducedMotion = useReducedMotion()
 
-  const targetScale = 1 - (total - index - 1) * 0.03
+  const depthRank = total - index - 1
+  const targetScale = 1 - depthRank * 0.04
   const scale = useTransform(progress, [index / total, 1], [1, targetScale])
+  const rotateX = useTransform(progress, [index / total, 1], [0, -depthRank * 2.8])
+  const recedeY = useTransform(progress, [index / total, 1], [0, -depthRank * 14])
+  const targetDim = depthRank * 0.24
+  const dimOpacity = useTransform(progress, [index / total, 1], [0, targetDim])
+  const useDeck3D = !prefersReducedMotion && isDesktopDeck && depthRank > 0
+
+  const handleCoverPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!canUseFinePointerMotion()) return
+    const tile = event.currentTarget
+    const rect = tile.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const px = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+    const py = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+    tile.style.setProperty('--tile-px', (px * 2 - 1).toFixed(3))
+    tile.style.setProperty('--tile-py', (py * 2 - 1).toFixed(3))
+    tile.style.setProperty('--sheen-x', `${(px * 100).toFixed(1)}%`)
+    tile.style.setProperty('--sheen-y', `${(py * 100).toFixed(1)}%`)
+  }
+
+  const handleCoverPointerLeave = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const tile = event.currentTarget
+    tile.style.setProperty('--tile-px', '0')
+    tile.style.setProperty('--tile-py', '0')
+    tile.style.removeProperty('--sheen-x')
+    tile.style.removeProperty('--sheen-y')
+  }
+
+  const handleDioramaPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!canUseFinePointerMotion()) return
+    const stage = event.currentTarget
+    const rect = stage.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1))
+    const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1))
+    stage.style.setProperty('--cs-x', nx.toFixed(3))
+    stage.style.setProperty('--cs-y', ny.toFixed(3))
+  }
+
+  const handleDioramaPointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const stage = event.currentTarget
+    stage.style.setProperty('--cs-x', '0')
+    stage.style.setProperty('--cs-y', '0')
+  }
 
   const galleryImages = project.images ?? []
   const cardCovers: ProjectCoverTile[] =
@@ -57,11 +125,13 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
 
   const changeImage = (direction: number) => {
     if (galleryImages.length === 0) return
+    setSlideDir(direction > 0 ? 1 : -1)
     setSelected((current) => (current + direction + galleryImages.length) % galleryImages.length)
   }
 
   const openPreview = (startIndex = 0) => {
     if (galleryImages.length === 0) return
+    setSlideDir(0)
     setSelected(startIndex)
     setIsViewerOpen(true)
     openTopLayerDialog(dialogRef.current)
@@ -108,7 +178,11 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
     >
       <motion.div
         className={`work-card work-card--${project.status}`}
-        style={{ scale: prefersReducedMotion ? 1 : scale }}
+        style={
+          useDeck3D
+            ? { scale, rotateX, y: recedeY, transformPerspective: 1400 }
+            : undefined
+        }
       >
         <header className="work-card-header">
           <span className="work-number" aria-hidden="true">
@@ -158,6 +232,9 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 type="button"
                 className="work-collage-tile"
                 aria-label={`Open ${project.title} slide ${cover.slideIndex + 1} of ${galleryImages.length}`}
+                onPointerMove={handleCoverPointerMove}
+                onPointerLeave={handleCoverPointerLeave}
+                onPointerCancel={handleCoverPointerLeave}
                 onClick={() => openPreview(cover.slideIndex)}
               >
                 <picture>
@@ -180,6 +257,13 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                     draggable={false}
                   />
                 </picture>
+                <span className="work-collage-tile-chip" aria-hidden="true">
+                  <span>
+                    {String(cover.slideIndex + 1).padStart(2, '0')} /{' '}
+                    {String(galleryImages.length).padStart(2, '0')}
+                  </span>
+                  <ArrowUpRight size={13} />
+                </span>
               </button>
             ))}
           </div>
@@ -205,7 +289,12 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
         )}
 
         {project.status === 'coming-soon' && (
-          <div className="work-coming-soon">
+          <div
+            className="work-coming-soon"
+            onPointerMove={handleDioramaPointerMove}
+            onPointerLeave={handleDioramaPointerLeave}
+            onPointerCancel={handleDioramaPointerLeave}
+          >
             <div className="work-coming-soon-glow" aria-hidden="true" />
             <div className="work-coming-soon-badge">
               <Sparkles size={15} aria-hidden="true" />
@@ -218,6 +307,14 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
               New interactive design case study currently being crafted — 敬请期待
             </p>
           </div>
+        )}
+
+        {!prefersReducedMotion && targetDim > 0 && (
+          <motion.div
+            className="work-card-scrim"
+            aria-hidden="true"
+            style={{ opacity: dimOpacity }}
+          />
         )}
       </motion.div>
 
@@ -267,7 +364,26 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
 
           <p className="work-viewer-summary">{project.summary}</p>
 
-          <div className={`work-viewer-stage ${imgStatus === 'loading' ? 'is-loading' : ''}`}>
+          <div
+            className={`work-viewer-stage ${imgStatus === 'loading' ? 'is-loading' : ''}`}
+            onTouchStart={(event) => {
+              if (event.touches.length !== 1) return
+              touchStartRef.current = {
+                x: event.touches[0].clientX,
+                y: event.touches[0].clientY,
+              }
+            }}
+            onTouchEnd={(event) => {
+              const start = touchStartRef.current
+              touchStartRef.current = null
+              if (!start || event.changedTouches.length !== 1) return
+              const dx = event.changedTouches[0].clientX - start.x
+              const dy = event.changedTouches[0].clientY - start.y
+              if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+                changeImage(dx < 0 ? 1 : -1)
+              }
+            }}
+          >
             {isViewerOpen && imgStatus === 'loading' && (
               <div className="work-viewer-skeleton" role="status" aria-live="polite">
                 <div className="orbital-loader orbital-loader--sm" aria-hidden="true">
@@ -307,6 +423,7 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 ref={viewerImgRef}
                 key={`${activeImage.src}-${imgRetryKey}`}
                 className={`work-viewer-image ${imgStatus === 'loaded' ? 'is-loaded' : 'is-hidden'}`}
+                data-dir={slideDir}
                 src={activeImage.src}
                 alt={activeImage.alt}
                 width={activeImage.width}
@@ -315,6 +432,29 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                 onLoad={() => setImgStatus('loaded')}
                 onError={() => setImgStatus('error')}
               />
+            )}
+
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="work-viewer-edge work-viewer-edge--prev"
+                  aria-label="上一页"
+                  tabIndex={-1}
+                  onClick={() => changeImage(-1)}
+                >
+                  <ChevronLeft size={22} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="work-viewer-edge work-viewer-edge--next"
+                  aria-label="下一页"
+                  tabIndex={-1}
+                  onClick={() => changeImage(1)}
+                >
+                  <ChevronRight size={22} aria-hidden="true" />
+                </button>
+              </>
             )}
           </div>
 
@@ -349,9 +489,13 @@ function ProjectCard({ project, index, total, progress, onContact }: ProjectCard
                     key={image.src}
                     type="button"
                     className={`work-viewer-dot ${dotIndex === selected ? 'is-active' : ''}`}
-                    aria-label={`Show image ${dotIndex + 1} of ${galleryImages.length}`}
+                    data-tip={getSlideDotTip(dotIndex, image.caption)}
+                    aria-label={`Show image ${dotIndex + 1} of ${galleryImages.length}: ${image.caption}`}
                     aria-pressed={dotIndex === selected}
-                    onClick={() => setSelected(dotIndex)}
+                    onClick={() => {
+                      setSlideDir(dotIndex === selected ? 0 : dotIndex > selected ? 1 : -1)
+                      setSelected(dotIndex)
+                    }}
                   />
                 ))}
               </div>
@@ -399,10 +543,19 @@ interface ProjectsSectionProps {
 
 export function ProjectsSection({ onContact }: ProjectsSectionProps) {
   const trackRef = useRef<HTMLDivElement>(null)
+  const [isDesktopDeck, setIsDesktopDeck] = useState(false)
   const { scrollYProgress } = useScroll({
     target: trackRef,
     offset: ['start start', 'end end'],
   })
+
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_DECK_QUERY)
+    const sync = () => setIsDesktopDeck(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   return (
     <section className="work-projects" id="projects" aria-labelledby="projects-title">
@@ -420,6 +573,7 @@ export function ProjectsSection({ onContact }: ProjectsSectionProps) {
             index={index}
             total={PROJECTS.length}
             progress={scrollYProgress}
+            isDesktopDeck={isDesktopDeck}
             onContact={onContact}
           />
         ))}

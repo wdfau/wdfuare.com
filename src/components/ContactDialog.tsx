@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type RefObject } from 'react'
+import { useEffect, useId, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { Check, Copy, Mail, X } from 'lucide-react'
 import { CONTACT_EMAIL, OWNER_NAME } from '../data/portfolio'
 import { copyText } from '../utils/clipboard'
+import { resetMagneticSurface, updateMagneticSurface } from '../utils/motion'
 import { bindModalDialogFallbacks, closeTopLayerDialog } from '../utils/topLayerDialog'
 
 interface ContactDialogProps {
@@ -94,8 +95,18 @@ export function ContactDialog({ dialogRef }: ContactDialogProps) {
         </p>
 
         <div className="contact-actions">
-          <a className="contact-button" href={mailtoHref}>
-            Open Email Draft
+          <a
+            className="contact-button"
+            href={mailtoHref}
+            onPointerMove={(event: ReactPointerEvent<HTMLAnchorElement>) =>
+              updateMagneticSurface(event, 6, 4)
+            }
+            onPointerLeave={(event: ReactPointerEvent<HTMLAnchorElement>) =>
+              resetMagneticSurface(event.currentTarget)
+            }
+            onBlur={(event) => resetMagneticSurface(event.currentTarget)}
+          >
+            <span className="contact-button-label">Open Email Draft</span>
           </a>
         </div>
       </div>

@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useRef, type CSSProperties, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { useScroll } from 'framer-motion'
 import { FileText } from 'lucide-react'
 import { ABOUT_DECORATIONS, ABOUT_TEXT } from '../data/portfolio'
+import { expDecay, resetMagneticSurface, stepSpring, updateMagneticSurface } from '../utils/motion'
 import { ContactButton } from './ContactButton'
 import { FadeIn } from './FadeIn'
 
@@ -145,6 +146,9 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
   const scrollLayerRefs = useRef<(HTMLDivElement | null)[]>([])
   const pointerLayerRefs = useRef<(HTMLDivElement | null)[]>([])
   const surfaceRefs = useRef<(HTMLDivElement | null)[]>([])
+  const titleDepthRef = useRef<HTMLDivElement>(null)
+  const bodyDepthRef = useRef<HTMLDivElement>(null)
+  const actionsDepthRef = useRef<HTMLDivElement>(null)
 
   // Unified interactive motion + dynamic specular reflection driven by BOTH mouse and scroll
   useEffect(() => {
@@ -160,13 +164,35 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
 
     let targetMx = 0
     let targetMy = 0
-    let currMx = 0
-    let currMy = 0
     let targetScroll = 0
     let currScroll = 0
     let rafId = 0
+    let lastTs = 0
     let isAboutInView = false
     let activeListenersAttached = false
+
+    // Per-icon depth-weighted springs (near planes respond faster than distant planes)
+    const planeSpringConfigs: Record<
+      (typeof ABOUT_DECORATIONS)[number]['depthPlane'],
+      { stiffness: number; damping: number }
+    > = {
+      far: { stiffness: 0.066, damping: 0.8 },
+      mid: { stiffness: 0.082, damping: 0.77 },
+      near: { stiffness: 0.098, damping: 0.75 },
+      front: { stiffness: 0.112, damping: 0.73 },
+    }
+    const iconSprings = ABOUT_DECORATIONS.map((item) => ({
+      x: { value: 0, velocity: 0 },
+      y: { value: 0, velocity: 0 },
+      stiffness: planeSpringConfigs[item.depthPlane].stiffness,
+      damping: planeSpringConfigs[item.depthPlane].damping,
+    }))
+    const contentSpring = {
+      x: { value: 0, velocity: 0 },
+      y: { value: 0, velocity: 0 },
+      stiffness: 0.084,
+      damping: 0.78,
+    }
 
     const readScrollProgress = (): number => {
       const rect = track.getBoundingClientRect()
@@ -177,6 +203,19 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
     }
 
     const resetDynamicStyles = () => {
+      iconSprings.forEach((spring) => {
+        spring.x.value = 0
+        spring.x.velocity = 0
+        spring.y.value = 0
+        spring.y.velocity = 0
+      })
+      contentSpring.x.value = 0
+      contentSpring.x.velocity = 0
+      contentSpring.y.value = 0
+      contentSpring.y.velocity = 0
+      if (titleDepthRef.current) titleDepthRef.current.style.transform = ''
+      if (bodyDepthRef.current) bodyDepthRef.current.style.transform = ''
+      if (actionsDepthRef.current) actionsDepthRef.current.style.transform = ''
       pointerLayerRefs.current.forEach((el) => {
         if (el) el.style.transform = ''
       })
@@ -195,6 +234,11 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         el.style.removeProperty('--glint-angle')
         el.style.removeProperty('--glint-opacity')
         el.style.removeProperty('--glint-bright')
+        el.style.removeProperty('--rim-x')
+        el.style.removeProperty('--rim-y')
+        el.style.removeProperty('--rim-opacity')
+        el.style.removeProperty('--sh-x')
+        el.style.removeProperty('--sh-y')
       })
     }
 
@@ -205,12 +249,28 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
       }
 
       const canPointer = pointerQuery.matches
-      const mx = canPointer ? currMx : 0
-      const my = canPointer ? currMy : 0
       const sp = currScroll
+      const tScroll = sp * 0.5 + 0.5 // 0 -> 1 across About scroll range
+
+      // Subtle central focal-plane typographic depth separation (keeps body reading copy locked & sharp)
+      const cmx = canPointer ? contentSpring.x.value : 0
+      const cmy = canPointer ? contentSpring.y.value : 0
+      if (titleDepthRef.current) {
+        titleDepthRef.current.style.transform = `translate3d(${(-cmx * 7.5).toFixed(2)}px, ${(-cmy * 4.5).toFixed(2)}px, 0)`
+      }
+      if (bodyDepthRef.current) {
+        bodyDepthRef.current.style.transform = `translate3d(${(cmx * 2.2).toFixed(2)}px, ${(cmy * 1.4).toFixed(2)}px, 0)`
+      }
+      if (actionsDepthRef.current) {
+        actionsDepthRef.current.style.transform = `translate3d(${(cmx * 4.5).toFixed(2)}px, ${(cmy * 2.8).toFixed(2)}px, 0)`
+      }
 
       ABOUT_DECORATIONS.forEach((item, index) => {
-        // 1. Pointer parallax layer
+        const spring = iconSprings[index]
+        const mx = canPointer ? spring.x.value : 0
+        const my = canPointer ? spring.y.value : 0
+
+        // 1. Pointer spring parallax layer
         const pointerEl = pointerLayerRefs.current[index]
         if (pointerEl) {
           const tx = mx * item.mouseX
@@ -226,30 +286,37 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
             const sx = sp * item.scrollX
             const sy = sp * item.scrollY
             const srot = sp * item.scrollRotate
-            scrollEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) rotate(${srot.toFixed(2)}deg)`
+            const sScale = item.scrollScaleFrom + (item.scrollScaleTo - item.scrollScaleFrom) * tScroll
+            scrollEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) rotate(${srot.toFixed(2)}deg) scale(${sScale.toFixed(3)})`
           }
         }
 
-        // 3. 3D glass tilt + live specular sheen & Fresnel hotspot synced to mouse + scroll
+        // 3. Volumetric crystal extrusion + opposite-side cast shadow + restrained 3D tilt (zero flat sticker wobble)
         const surfaceEl = surfaceRefs.current[index]
         if (surfaceEl) {
           const dir = index % 2 === 0 ? 1 : -1
           // Combine mouse vector + scroll vector into unified studio light angle
-          const lightX = Math.max(-1.25, Math.min(1.25, mx * 0.95 + sp * 0.72 * dir))
-          const lightY = Math.max(-1.25, Math.min(1.25, my * 0.95 - sp * 0.85))
+          const lightX = Math.max(-1.2, Math.min(1.2, mx * 0.92 + sp * 0.64 * dir))
+          const lightY = Math.max(-1.2, Math.min(1.2, my * 0.92 - sp * 0.76))
 
-          const tiltY = lightX * 14
-          const tiltX = -lightY * 12
-          surfaceEl.style.transform = `perspective(680px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`
+          const tiltY = lightX * 6.5
+          const tiltX = -lightY * 5.4
+          surfaceEl.style.transform = `perspective(820px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`
 
-          const glintX = 50 + lightX * 44
-          const glintY = 50 + lightY * 44
-          const spotX = 50 + lightX * 36
-          const spotY = 50 + lightY * 36
-          const angle = item.sheenAngle + lightX * 26 + sp * 18 * dir
+          const rimX = -lightX * item.extrudePx
+          const rimY = -lightY * item.extrudePx
+          const shX = -lightX * item.shadowPx
+          const shY = 12 - lightY * (item.shadowPx * 0.72)
+
+          const glintX = 50 + lightX * 42
+          const glintY = 50 + lightY * 42
+          const spotX = 50 + lightX * 34
+          const spotY = 50 + lightY * 34
+          const angle = item.sheenAngle + lightX * 24 + sp * 16 * dir
           const energy = Math.min(1, Math.hypot(lightX, lightY) * 0.62)
-          const opacity = 0.28 + energy * 0.62
-          const bright = 1 + energy * 0.14
+          const opacity = 0.24 + energy * 0.56
+          const rimOpacity = 0.2 + energy * 0.44
+          const bright = 1 + energy * 0.12
 
           surfaceEl.style.setProperty('--glint-x', `${glintX.toFixed(1)}%`)
           surfaceEl.style.setProperty('--glint-y', `${glintY.toFixed(1)}%`)
@@ -258,35 +325,58 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
           surfaceEl.style.setProperty('--glint-angle', `${angle.toFixed(1)}deg`)
           surfaceEl.style.setProperty('--glint-opacity', opacity.toFixed(3))
           surfaceEl.style.setProperty('--glint-bright', bright.toFixed(3))
+          surfaceEl.style.setProperty('--rim-x', `${rimX.toFixed(2)}px`)
+          surfaceEl.style.setProperty('--rim-y', `${rimY.toFixed(2)}px`)
+          surfaceEl.style.setProperty('--rim-opacity', rimOpacity.toFixed(3))
+          surfaceEl.style.setProperty('--sh-x', `${shX.toFixed(2)}px`)
+          surfaceEl.style.setProperty('--sh-y', `${shY.toFixed(2)}px`)
         }
       })
     }
 
-    const tick = () => {
-      currMx += (targetMx - currMx) * 0.09
-      currMy += (targetMy - currMy) * 0.09
-      currScroll += (targetScroll - currScroll) * 0.14
+    const tick = (now: number) => {
+      if (!isAboutInView || document.hidden || reducedMotionQuery.matches) {
+        rafId = 0
+        lastTs = 0
+        return
+      }
+
+      const dtSec = lastTs > 0 ? (now - lastTs) / 1000 : 1 / 60
+      lastTs = now
+
+      let anySpringMoving = false
+      for (const spring of iconSprings) {
+        const movingX = stepSpring(spring.x, targetMx, spring.stiffness, spring.damping, dtSec)
+        const movingY = stepSpring(spring.y, targetMy, spring.stiffness, spring.damping, dtSec)
+        if (movingX || movingY) anySpringMoving = true
+      }
+      if (
+        stepSpring(contentSpring.x, targetMx, contentSpring.stiffness, contentSpring.damping, dtSec) ||
+        stepSpring(contentSpring.y, targetMy, contentSpring.stiffness, contentSpring.damping, dtSec)
+      ) {
+        anySpringMoving = true
+      }
+
+      currScroll = expDecay(currScroll, targetScroll, 9.5, dtSec)
+      if (Math.abs(targetScroll - currScroll) <= 0.0008) {
+        currScroll = targetScroll
+      }
       applyFrame()
 
-      const stillMoving =
-        Math.abs(targetMx - currMx) > 0.001 ||
-        Math.abs(targetMy - currMy) > 0.001 ||
-        Math.abs(targetScroll - currScroll) > 0.001
+      const stillMoving = anySpringMoving || Math.abs(targetScroll - currScroll) > 0.0008
 
-      if (stillMoving && !reducedMotionQuery.matches) {
+      if (stillMoving) {
         rafId = window.requestAnimationFrame(tick)
       } else {
-        currMx = targetMx
-        currMy = targetMy
-        currScroll = targetScroll
-        applyFrame()
         rafId = 0
+        lastTs = 0
       }
     }
 
     const ensureLoop = () => {
-      if (!isAboutInView || reducedMotionQuery.matches) return
+      if (!isAboutInView || document.hidden || reducedMotionQuery.matches) return
       if (!rafId) {
+        lastTs = 0
         rafId = window.requestAnimationFrame(tick)
       }
     }
@@ -316,6 +406,7 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
       activeListenersAttached = true
       window.addEventListener('scroll', handleScroll, { passive: true })
       window.addEventListener('pointermove', handlePointerMove, { passive: true })
+      window.addEventListener('blur', handlePointerLeave)
       document.documentElement.addEventListener('pointerleave', handlePointerLeave)
     }
 
@@ -324,11 +415,28 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         window.cancelAnimationFrame(rafId)
         rafId = 0
       }
+      lastTs = 0
       if (!activeListenersAttached) return
       activeListenersAttached = false
       window.removeEventListener('scroll', handleScroll)
       window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('blur', handlePointerLeave)
       document.documentElement.removeEventListener('pointerleave', handlePointerLeave)
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+        lastTs = 0
+        targetMx = 0
+        targetMy = 0
+      } else if (isAboutInView && !reducedMotionQuery.matches) {
+        targetScroll = readScrollProgress()
+        ensureLoop()
+      }
     }
 
     const handlePreferenceChange = () => {
@@ -365,12 +473,14 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
     observer.observe(track)
     pointerQuery.addEventListener('change', handlePreferenceChange)
     reducedMotionQuery.addEventListener('change', handlePreferenceChange)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       observer.disconnect()
       detachActiveListeners()
       pointerQuery.removeEventListener('change', handlePreferenceChange)
       reducedMotionQuery.removeEventListener('change', handlePreferenceChange)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [])
 
@@ -380,7 +490,7 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         {ABOUT_DECORATIONS.map((item, index) => (
           <FadeIn
             key={item.name}
-            className={`decoration deco-${item.name}`}
+            className={`decoration deco-${item.name} deco-plane-${item.depthPlane}`}
             x={item.x}
             y={0}
             delay={item.delay}
@@ -396,6 +506,8 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
                   '--scroll-x': `${item.scrollX}px`,
                   '--scroll-y': `${item.scrollY}px`,
                   '--scroll-rot': `${item.scrollRotate}deg`,
+                  '--scroll-s0': item.scrollScaleFrom,
+                  '--scroll-s1': item.scrollScaleTo,
                 } as CSSProperties
               }
             >
@@ -423,9 +535,26 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
                       {
                         '--glint-angle': `${item.sheenAngle}deg`,
                         '--sheen-tint': item.sheenTint,
+                        '--rim-tint': item.rimTint,
                       } as CSSProperties
                     }
                   >
+                    <span
+                      className="decoration-shadow"
+                      aria-hidden="true"
+                      style={{
+                        WebkitMaskImage: `url("${item.src}")`,
+                        maskImage: `url("${item.src}")`,
+                      }}
+                    />
+                    <span
+                      className="decoration-thickness"
+                      aria-hidden="true"
+                      style={{
+                        WebkitMaskImage: `url("${item.src}")`,
+                        maskImage: `url("${item.src}")`,
+                      }}
+                    />
                     <img src={item.src} alt="" loading="lazy" draggable={false} />
                     <span
                       className="decoration-glint"
@@ -443,24 +572,39 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         ))}
 
         <div className="about-content">
-          <FadeIn y={40}>
-            <h2 id="about-title" className="hero-heading section-title">
-              About Me
-            </h2>
-          </FadeIn>
-          <AnimatedText trackRef={trackRef} />
-          <FadeIn delay={0.1} y={20} className="about-actions">
+          <div ref={titleDepthRef} className="about-depth-layer">
+            <FadeIn y={40}>
+              <h2 id="about-title" className="hero-heading section-title">
+                About Me
+              </h2>
+            </FadeIn>
+          </div>
+          <div ref={bodyDepthRef} className="about-depth-layer">
+            <AnimatedText trackRef={trackRef} />
+          </div>
+          <div ref={actionsDepthRef} className="about-depth-layer">
+            <FadeIn delay={0.1} y={20} className="about-actions">
             <ContactButton onClick={onContact} />
             <button
               type="button"
               className="resume-button"
               aria-haspopup="dialog"
+              onPointerMove={(event: ReactPointerEvent<HTMLButtonElement>) =>
+                updateMagneticSurface(event, 6, 4)
+              }
+              onPointerLeave={(event: ReactPointerEvent<HTMLButtonElement>) =>
+                resetMagneticSurface(event.currentTarget)
+              }
+              onBlur={(event) => resetMagneticSurface(event.currentTarget)}
               onClick={onOpenResume}
             >
-              <FileText size={16} aria-hidden="true" />
-              <span>View Resume</span>
+              <span className="resume-button-label">
+                <FileText size={16} aria-hidden="true" />
+                <span>View Resume</span>
+              </span>
             </button>
-          </FadeIn>
+            </FadeIn>
+          </div>
         </div>
       </div>
     </section>

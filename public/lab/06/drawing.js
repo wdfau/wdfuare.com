@@ -14,7 +14,7 @@ class AnvilDrawing {
   setExploded(exploded) {
     cancelAnimationFrame(this.animation);
     const target = exploded ? 1 : 0;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !this.canvas.checkVisibility?.()) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || (typeof this.canvas.checkVisibility === "function" && !this.canvas.checkVisibility())) {
       this.spread = target;
       this.draw();
       return;

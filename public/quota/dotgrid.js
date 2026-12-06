@@ -140,7 +140,8 @@ void main() {
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduced = reducedQuery.matches;
     const view = { width: 0, height: 0, left: 0, top: 0, ratio: 1 };
     const grid = { count: 0, cols: 1, rows: 1, cell: 1, centerX: 0, centerY: 0, reach: 1, startY: 0, firstRow: 0, scrollY: 0 };
     let rest = new Float32Array(0); let offset = new Float32Array(0); let velocity = new Float32Array(0);
@@ -253,7 +254,14 @@ void main() {
     };
 
     const step = (dt, now) => {
-      const motion = reduced ? 0 : 1;
+      measureQuiet();
+      if (reduced) {
+        shocks.length = 0;
+        pointer.vx = 0; pointer.vy = 0; flow.vy = 0;
+        const presenceTarget = s.mouseInteraction && pointer.inside ? 1 : 0;
+        pointer.presence += (presenceTarget - pointer.presence) * (1 - Math.exp(-dt / 0.2));
+        return;
+      }
       const zeta = 1 - 0.85 * Math.min(1, Math.max(0, s.bounce));
       const omega = 4 / (zeta * Math.max(0.2, s.returnDuration));
       const stiffness = omega * omega; const damping = 2 * zeta * omega;
@@ -261,7 +269,7 @@ void main() {
       // While the page scrolls, pinned dots slide under the pointer, so it moves through them even when held still.
       const moveX = pointer.vx; const moveY = pointer.vy + flow.vy;
       const speed = Math.hypot(moveX, moveY);
-      const drive = s.mouseInteraction && pointer.inside ? 6500 * Math.tanh(speed / 900) * s.strength * motion : 0;
+      const drive = s.mouseInteraction && pointer.inside ? 6500 * Math.tanh(speed / 900) * s.strength : 0;
       const dirX = speed > 0.001 ? moveX / speed : 0; const dirY = speed > 0.001 ? moveY / speed : 0;
       const width = grid.cell * 1.4; const travel = 650;
       // In scroll mode a ripple is kept in page coordinates, so it travels with the page too.
@@ -269,14 +277,13 @@ void main() {
       const active = shocks.map(shock => {
         const front = ((now - shock.start) / 1000) * travel;
         const power = smootherstep(1 - front / Math.max(1, s.shockRadius));
-        return { ...shock, y: shock.y - lift, front, amplitude: power * s.shockStrength * grid.cell * 0.24 * motion };
+        return { ...shock, y: shock.y - lift, front, amplitude: power * s.shockStrength * grid.cell * 0.24 };
       });
       const coupling = (Math.max(0, s.tension) * 900) ** 2 / (grid.cell * grid.cell);
       const viscosity = Math.sqrt(coupling) * 0.06;
       const limit = Math.sqrt(stiffness + 8 * coupling) + damping + 8 * viscosity;
       const steps = Math.min(24, Math.max(1, Math.ceil(dt / Math.min(1 / 120, 1.2 / limit))));
       const h = dt / steps;
-      measureQuiet();
       for (let i = 0; i < grid.count; i++) {
         const index = i * 2; const rx = rest[index]; const ry = rest[index + 1];
         let ax = 0; let ay = 0;
@@ -396,14 +403,14 @@ void main() {
 
     const frame = now => {
       raf = 0;
-      if (s.paused || !visible) return;
+      if (s.paused || !visible || document.hidden) return;
       if (introStart !== null && introStart < 0) introStart = now;
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
       last = now;
       followPage(); step(dt, now); render(now);
       if (!settled(now)) raf = requestAnimationFrame(frame);
     };
-    const wake = () => { if (raf || s.paused || !visible) return; last = performance.now(); raf = requestAnimationFrame(frame); };
+    const wake = () => { if (raf || s.paused || !visible || document.hidden) return; last = performance.now(); raf = requestAnimationFrame(frame); };
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -456,15 +463,41 @@ void main() {
     };
     if (s.scroll || quietElements.length) window.addEventListener('scroll', onScroll, { passive: true });
     // Text changes between chapters; redraw so the gaps under it follow.
+    // Elements matching quietWhole only track their outer bounding box via ResizeObserver.
     if (quietElements.length) {
+      const isWhole = element => Boolean(s.quietWhole && element.matches(s.quietWhole));
+      const dynamicQuietElements = quietElements.filter(element => !isWhole(element));
       const remeasure = () => { inkDirty = true; wake(); };
-      const follow = new ResizeObserver(remeasure); const changed = new MutationObserver(remeasure);
+      const follow = new ResizeObserver(remeasure);
+      const changed = dynamicQuietElements.length ? new MutationObserver(remeasure) : null;
       follow.observe(document.body);
-      for (const element of quietElements) { follow.observe(element); changed.observe(element, { childList: true, characterData: true, subtree: true }); }
-      const settledIn = event => { if (quietElements.some(element => element.contains(event.target))) remeasure(); };
-      document.addEventListener('animationend', settledIn); document.addEventListener('transitionend', settledIn);
+      for (const element of quietElements) {
+        follow.observe(element);
+        if (changed && !isWhole(element)) {
+          changed.observe(element, { childList: true, characterData: true, subtree: true });
+        }
+      }
+      if (dynamicQuietElements.length) {
+        const settledIn = event => {
+          const target = event.target;
+          if (!(target instanceof Node)) return;
+          if (dynamicQuietElements.some(element => element.contains(target))) remeasure();
+        };
+        document.addEventListener('animationend', settledIn);
+        document.addEventListener('transitionend', settledIn);
+      }
       document.fonts?.ready.then(remeasure);
     }
+    reducedQuery.addEventListener('change', event => {
+      reduced = event.matches;
+      if (reduced) {
+        introStart = null;
+        shocks.length = 0;
+        offset.fill(0); velocity.fill(0); wave.fill(0); energy.fill(0);
+      }
+      if (!document.hidden && visible) render(performance.now());
+      wake();
+    });
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); }).observe(canvas);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
     resize(); wake();

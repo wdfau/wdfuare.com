@@ -19,8 +19,46 @@
   --green: #34c759;
   --dark: #0e0e11;
   --header-h: 64px;
+  --ease-apple: cubic-bezier(.32, .72, 0, 1);
+  --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
   --font-display: "Inter Tight", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* 零 JS 顶部 2px 滚动进度细线（首屏顶部透明隐藏，渐进增强） */
+.qb-scroll-progress {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    @keyframes qb-scroll-progress {
+      0% { transform: scaleX(0); opacity: 0; }
+      4% { transform: scaleX(.04); opacity: .9; }
+      100% { transform: scaleX(1); opacity: .9; }
+    }
+    .qb-scroll-progress {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      z-index: 60;
+      pointer-events: none;
+      transform-origin: 0 50%;
+      background: linear-gradient(90deg, #0071e3 0%, #5b6cff 54%, #c959dd 100%);
+      will-change: transform, opacity;
+      animation: qb-scroll-progress auto linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0% 100%;
+    }
+  }
 }
 
 html {
@@ -107,12 +145,7 @@ input, textarea, .name-input, .install-details code {
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ink) !important;
-  transition: background .22s ease, border-color .22s ease, color .22s ease;
-}
-.qb-nav-cta:hover {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff !important;
+  transition: background .22s ease, border-color .22s ease, color .22s ease, transform .14s var(--ease-apple);
 }
 .qb-nav-cta img {
   width: 14px;
@@ -120,8 +153,18 @@ input, textarea, .name-input, .install-details code {
   filter: brightness(0);
   transition: filter .22s ease;
 }
-.qb-nav-cta:hover img {
-  filter: invert(1);
+@media (hover: hover) and (pointer: fine) {
+  .qb-nav-cta:hover {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff !important;
+  }
+  .qb-nav-cta:hover img {
+    filter: invert(1);
+  }
+}
+.qb-nav-cta:active {
+  transform: scale(.965);
 }
 
 /* ---------- 首屏：Vela 75/25 弧形凹口结构 × 图二 Apple Intelligence 虹彩冷暖光感 ---------- */
@@ -253,7 +296,7 @@ input, textarea, .name-input, .install-details code {
   display: flex;
   align-items: center;
   white-space: nowrap;
-  will-change: opacity, transform, filter;
+  will-change: opacity, transform;
 }
 
 .vic {
@@ -309,7 +352,7 @@ input, textarea, .name-input, .install-details code {
   white-space: nowrap;
   background: rgba(255, 255, 255, .42);
   backdrop-filter: blur(10px);
-  transition: background .24s ease, color .24s ease, border-color .24s ease, transform .2s ease;
+  transition: background .24s ease, color .24s ease, border-color .24s ease, transform .18s var(--ease-apple);
 }
 .vstore svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); flex: none; }
 .vstore.is-primary {
@@ -318,16 +361,21 @@ input, textarea, .name-input, .install-details code {
   color: #ffffff;
   box-shadow: 0 8px 22px rgba(0, 113, 227, .24);
 }
-.vstore.is-primary:hover {
-  background: var(--blue-hover);
-  border-color: var(--blue-hover);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .vstore.is-primary:hover {
+    background: var(--blue-hover);
+    border-color: var(--blue-hover);
+    transform: translateY(-1px);
+  }
+  .vstore:not(.is-primary):hover {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
 }
-.vstore:not(.is-primary):hover {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #ffffff;
-  transform: translateY(-1px);
+.vstore:active {
+  transform: scale(.97);
 }
 
 .vcap {
@@ -370,9 +418,11 @@ input, textarea, .name-input, .install-details code {
   font-size: calc(14 * var(--u));
   font-weight: 500;
   color: var(--ink-3);
-  transition: color .2s ease, transform .2s ease;
+  transition: color .2s ease, transform .2s var(--ease-apple);
 }
-.vscroll:hover { color: var(--blue); transform: translateY(2px); }
+@media (hover: hover) and (pointer: fine) {
+  .vscroll:hover { color: var(--blue); transform: translateY(2px); }
+}
 .vscroll svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); }
 
 .vstats {
@@ -474,11 +524,13 @@ input, textarea, .name-input, .install-details code {
 .bento article {
   border: 1px solid rgba(29, 29, 31, .05);
   box-shadow: 0 2px 12px rgba(0, 0, 0, .03);
-  transition: transform .28s cubic-bezier(.2, .8, .2, 1), box-shadow .28s ease;
+  transition: transform .28s var(--ease-apple), box-shadow .28s ease;
 }
-.bento article:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, .06);
+@media (hover: hover) and (pointer: fine) {
+  .bento article:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .06);
+  }
 }
 .feature-index {
   color: var(--blue);
@@ -629,4 +681,32 @@ input, textarea, .name-input, .install-details code {
   .story { min-height: auto; }
   .story-stage { padding-top: 40px; }
   .setup-section { min-height: auto; }
+}
+
+/* 首屏下方渐进增强滚动入场（使用独立 translate 属性，避免与 .bento article:hover transform 冲突） */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes qb-reveal {
+      from { opacity: .25; translate: 0 18px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+    .bento article,
+    #setup .setup-layout,
+    .support-details,
+    .download-inner {
+      animation: qb-reveal auto linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+    @media (min-width: 1001px) {
+      .bento article:nth-child(2) { animation-range: entry 3% entry 31%; }
+      .bento article:nth-child(3) { animation-range: entry 6% entry 34%; }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story { height: auto; min-height: 0; }
+  .setup-section { min-height: 0; }
+  .qb-scroll-progress { display: none !important; }
 }

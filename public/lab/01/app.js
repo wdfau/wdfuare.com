@@ -250,13 +250,13 @@
     return getStoredScheme() ?? 'dark';
   }
 
-  function applyColorSchemeToMeta() {
+  function applyColorSchemeToMeta(immediate = false) {
     const scheme = getEffectiveScheme();
     if (colorSchemeMeta) {
       colorSchemeMeta.content = scheme;
     }
     if (webglReady) {
-      syncSceneTheme();
+      syncSceneTheme(immediate);
     }
   }
 
@@ -409,6 +409,12 @@
     }
 
     const infoPanel = document.getElementById('info-panel');
+    const fallbackCardInner = infoPanel.querySelector('.card-inner');
+    if (fallbackCardInner) {
+      fallbackCardInner.addEventListener('animationend', () => {
+        fallbackCardInner.classList.remove('is-swapping');
+      });
+    }
     const pSwatch = document.getElementById('p-swatch');
     const pName = document.getElementById('p-name');
     const pId = document.getElementById('p-id');
@@ -439,7 +445,9 @@
     function openFallbackBody(index) {
       const body = BODIES[index];
       if (!body) return;
+      const wasOpen = infoPanel.classList.contains('active') && fallbackSelected !== index;
       fallbackSelected = index;
+      if (hintEl) hintEl.classList.add('is-dismissed');
       pSwatch.style.backgroundColor = body.swatch;
       pName.textContent = body.name;
       pId.textContent = body.id;
@@ -451,6 +459,11 @@
       pTemp.textContent = body.temp;
       pTilt.textContent = body.tiltLabel;
       pLon.textContent = body.isSun ? 'CENTER' : `${Number(body.L0 || 0).toFixed(1)}°`;
+      if (wasOpen && fallbackCardInner && !reducedMotionMql.matches) {
+        fallbackCardInner.classList.remove('is-swapping');
+        void fallbackCardInner.offsetWidth;
+        fallbackCardInner.classList.add('is-swapping');
+      }
       infoPanel.inert = false;
       infoPanel.classList.add('active');
       syncFallbackSelection();
@@ -822,9 +835,9 @@
       scene.add(pivot);
     }
 
-    // Create 2D projected architectural label
+    // Create 2D projected architectural label (starts hidden until first valid projection)
     const labelEl = document.createElement('div');
-    labelEl.className = 'orbit-label';
+    labelEl.className = 'orbit-label is-hidden';
     labelEl.textContent = data.navLabel;
     labelsLayer.appendChild(labelEl);
 
@@ -847,58 +860,87 @@
     }
   });
 
-  function syncSceneTheme() {
-    const isDark = getEffectiveScheme() === 'dark';
-    ambientLight.intensity = isDark ? 0.28 : 0.44;
-    hemiLight.intensity = isDark ? 0.16 : 0.22;
-    starMat.opacity = isDark ? 0.55 : 0;
+  let themeBlend = getEffectiveScheme() === 'dark' ? 1 : 0;
+  let targetThemeBlend = themeBlend;
+
+  function applySceneThemeBlend(t) {
+    ambientLight.intensity = THREE.MathUtils.lerp(0.44, 0.28, t);
+    hemiLight.intensity = THREE.MathUtils.lerp(0.22, 0.16, t);
+    starMat.opacity = 0.55 * t;
+    starField.visible = starMat.opacity > 0.002;
     if (sunGlowSprite) {
-      sunGlowSprite.material.opacity = isDark ? 0.88 : 0.65;
+      sunGlowSprite.material.opacity = THREE.MathUtils.lerp(0.65, 0.88, t);
     }
     atmosphereMeshes.forEach((m) => {
       const spec = m.userData.atmoSpec;
       const uniforms = m.userData.uniforms;
       if (spec && uniforms) {
-        uniforms.uIntensity.value = isDark ? spec.darkIntensity : spec.lightIntensity;
+        uniforms.uIntensity.value = THREE.MathUtils.lerp(spec.lightIntensity, spec.darkIntensity, t);
       }
     });
-    updateOrbitStyles();
   }
 
-  function updateOrbitStyles() {
+  function syncSceneTheme(immediate = false) {
+    targetThemeBlend = getEffectiveScheme() === 'dark' ? 1 : 0;
+    const snap = immediate || reducedMotionMql.matches;
+    if (snap) {
+      themeBlend = targetThemeBlend;
+      applySceneThemeBlend(themeBlend);
+    }
+    updateOrbitStyles(snap);
+  }
+
+  function updateOrbitStyles(immediate = false) {
     const isDark = getEffectiveScheme() === 'dark';
     const baseHex = isDark ? 0xd4d4d4 : 0x262626;
     const dimHex = isDark ? 0x9c9c9c : 0x4a4a4a;
     const activeHex = isDark ? 0xffffff : 0x000000;
     const hasSelection = selectedIndex !== -1;
+    const snap = immediate || reducedMotionMql.matches;
 
     orbitLines.forEach((line) => {
       const isSelected = line.userData.bodyIndex === selectedIndex;
       const isHovered = line.userData.bodyIndex === hoveredIndex;
+      if (!line.userData.targetColor) {
+        line.userData.targetColor = new THREE.Color();
+      }
       if (isSelected) {
-        line.material.color.setHex(activeHex);
-        line.material.opacity = 1.0;
+        line.userData.targetColor.setHex(activeHex);
+        line.userData.targetOpacity = 1.0;
       } else if (isHovered) {
-        line.material.color.setHex(activeHex);
-        line.material.opacity = 0.95;
+        line.userData.targetColor.setHex(activeHex);
+        line.userData.targetOpacity = 0.95;
       } else if (hasSelection) {
-        line.material.color.setHex(dimHex);
-        line.material.opacity = isDark ? 0.36 : 0.44;
+        line.userData.targetColor.setHex(dimHex);
+        line.userData.targetOpacity = isDark ? 0.36 : 0.44;
       } else {
-        line.material.color.setHex(baseHex);
-        line.material.opacity = isDark ? 0.64 : 0.74;
+        line.userData.targetColor.setHex(baseHex);
+        line.userData.targetOpacity = isDark ? 0.64 : 0.74;
+      }
+      if (snap) {
+        line.material.color.copy(line.userData.targetColor);
+        line.material.opacity = line.userData.targetOpacity;
       }
     });
 
     orbitGlowRings.forEach((ring) => {
       const isSelected = ring.userData.bodyIndex === selectedIndex;
       const isHovered = ring.userData.bodyIndex === hoveredIndex;
-      ring.material.color.setHex(activeHex);
+      if (!ring.userData.targetColor) {
+        ring.userData.targetColor = new THREE.Color();
+      }
+      ring.userData.targetColor.setHex(activeHex);
       ring.userData.targetOpacity = isSelected
         ? (isDark ? 0.55 : 0.62)
         : isHovered
           ? (isDark ? 0.42 : 0.48)
           : 0;
+      if (snap) {
+        ring.material.color.copy(ring.userData.targetColor);
+        const bandScale = THREE.MathUtils.clamp((camState.distance - 28) / 40, 0, 1);
+        ring.material.opacity = ring.userData.targetOpacity * bandScale;
+        ring.visible = ring.material.opacity > 0.002;
+      }
     });
   }
 
@@ -908,7 +950,7 @@
   let simDaysSinceJ2000 = EPOCH_2027_DAYS_SINCE_J2000;
   let sliderValue = 22;
   let lastNonZeroSlider = 22;
-  let isPaused = false;
+  let isPaused = reducedMotionMql.matches;
   let daysPerSec = sliderToDaysPerSec(sliderValue);
 
   let selectedIndex = -1;
@@ -1046,13 +1088,23 @@
     return { x: 0, y: Math.min(height * 0.24, 185) };
   }
 
+  let hasInitializedLayout = false;
+  let stageWidth = 1;
+  let stageHeight = 1;
+
   function resetCameraToOverview() {
-    const rect = container.getBoundingClientRect();
-    const { dist, elev } = computeOverviewCamera(rect.width, rect.height);
+    let w = stageWidth;
+    let h = stageHeight;
+    if (!hasInitializedLayout) {
+      const rect = container.getBoundingClientRect();
+      w = Math.max(1, Math.floor(rect.width));
+      h = Math.max(1, Math.floor(rect.height));
+    }
+    const { dist, elev } = computeOverviewCamera(w, h);
     camState.targetDistance = dist;
     camState.targetElevation = elev;
     camState.desiredLookAt.set(0, 0, 0);
-    const off = computeFocusViewOffset(rect.width, rect.height);
+    const off = computeFocusViewOffset(w, h);
     camState.targetViewOffsetX = off.x;
     camState.targetViewOffsetY = off.y;
   }
@@ -1061,6 +1113,8 @@
     const rect = container.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
+    stageWidth = w;
+    stageHeight = h;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
@@ -1082,8 +1136,6 @@
       }
     }
   }
-
-  let hasInitializedLayout = false;
 
   // Pointer orbit drag, pinch zoom, wheel zoom & click raycasting
   const raycaster = new THREE.Raycaster();
@@ -1139,6 +1191,7 @@
       pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       pinchStartCamDist = camState.targetDistance;
       dragMoved = true;
+      dismissInteractionHint();
     }
   });
 
@@ -1163,6 +1216,7 @@
           dragMoved = true;
           container.classList.add('is-dragging');
           document.body.classList.add('is-dragging-canvas');
+          dismissInteractionHint();
         }
         if (dragMoved) {
           camState.targetAzimuth -= dx * 0.0065;
@@ -1228,6 +1282,8 @@
    * 8. UI Wiring: Info Drawer, Nav Bar, Speed Controls & Keyboard Shortcuts
    * ------------------------------------------------------------------------- */
   const infoPanel = document.getElementById('info-panel');
+  const cardInner = infoPanel.querySelector('.card-inner');
+  const interactionHint = document.getElementById('interaction-hint');
   const pSwatch = document.getElementById('p-swatch');
   const pName = document.getElementById('p-name');
   const pId = document.getElementById('p-id');
@@ -1253,6 +1309,24 @@
   const speedIncBtn = document.getElementById('speed-inc');
   const speedValueEl = document.getElementById('speed-value');
   const liveStatus = document.getElementById('live-status');
+
+  function dismissInteractionHint() {
+    if (interactionHint && !interactionHint.classList.contains('is-dismissed')) {
+      interactionHint.classList.add('is-dismissed');
+    }
+  }
+
+  if (cardInner) {
+    cardInner.addEventListener('animationend', () => {
+      cardInner.classList.remove('is-swapping');
+    });
+  }
+
+  if (epochBtn) {
+    epochBtn.addEventListener('animationend', () => {
+      epochBtn.classList.remove('is-pulsing');
+    });
+  }
 
   function announce(msg) {
     if (!liveStatus) return;
@@ -1286,17 +1360,23 @@
 
   function focusPlanet(index) {
     if (index < 0 || index >= BODIES.length) return;
+    const wasOpen = infoPanel.classList.contains('active') && selectedIndex !== index;
     selectedIndex = index;
     const body = BODIES[index];
 
+    dismissInteractionHint();
     populateInfoPanel(body);
+    if (wasOpen && cardInner && !reducedMotionMql.matches) {
+      cardInner.classList.remove('is-swapping');
+      void cardInner.offsetWidth;
+      cardInner.classList.add('is-swapping');
+    }
     infoPanel.inert = false;
     infoPanel.classList.add('active');
 
     camState.targetDistance = computeFocusDistance(body);
     camState.targetElevation = body.hasSaturnRings ? 0.36 : 0.42;
-    const rect = container.getBoundingClientRect();
-    const off = computeFocusViewOffset(rect.width, rect.height);
+    const off = computeFocusViewOffset(stageWidth, stageHeight);
     camState.targetViewOffsetX = off.x;
     camState.targetViewOffsetY = off.y;
 
@@ -1361,8 +1441,14 @@
   function resetToEpoch2027() {
     simDaysSinceJ2000 = EPOCH_2027_DAYS_SINCE_J2000;
     updateBodyPositions(0);
+    lastDateStr = '2027.01.01';
     simDateEl.textContent = '2027.01.01';
     simDateEl.setAttribute('datetime', '2027-01-01');
+    if (epochBtn && !reducedMotionMql.matches) {
+      epochBtn.classList.remove('is-pulsing');
+      void epochBtn.offsetWidth;
+      epochBtn.classList.add('is-pulsing');
+    }
     announce('Reset planetary alignment to January 1, 2027');
   }
 
@@ -1449,7 +1535,7 @@
       const isHighlighted = idx === selectedIndex || idx === hoveredIndex;
 
       if (isMoon && !showMoonLabel && !isHighlighted) {
-        labelEl.style.display = 'none';
+        labelEl.classList.add('is-hidden');
         return;
       }
 
@@ -1459,7 +1545,7 @@
       projVec.project(camera);
 
       if (projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.95) {
-        labelEl.style.display = 'none';
+        labelEl.classList.add('is-hidden');
         return;
       }
 
@@ -1474,23 +1560,48 @@
           (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
         );
         if (collides) {
-          labelEl.style.display = 'none';
+          labelEl.classList.add('is-hidden');
           return;
         }
       }
 
       placedBoxes.push(box);
-      labelEl.style.display = 'block';
-      labelEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 4px)`;
+      labelEl.classList.remove('is-hidden');
+      labelEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, 4px)`;
       labelEl.classList.toggle('is-highlighted', isHighlighted);
     });
   }
 
   let prevTime = performance.now();
+  let rafId = null;
+
+  function startLoop() {
+    if (rafId !== null || document.hidden) return;
+    prevTime = performance.now();
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  });
 
   function animate(now) {
-    requestAnimationFrame(animate);
-    const dtSec = Math.min((now - prevTime) / 1000, 0.1);
+    rafId = null;
+    if (document.hidden) return;
+    rafId = requestAnimationFrame(animate);
+
+    const dtSec = Math.min(Math.max((now - prevTime) / 1000, 0), 0.1);
     prevTime = now;
 
     // 1. Advance orbital & rotational mechanics
@@ -1512,8 +1623,23 @@
       pLon.textContent = focusedNode.data.isSun ? 'CENTER' : `${focusedNode.currentLonDeg.toFixed(1)}°`;
     }
 
-    // 4. Smoothly interpolate camera spherical coordinates, view offset & lookAt target
-    const smooth = reducedMotionMql.matches ? 1 : 1 - Math.exp(-7.5 * dtSec);
+    // 3b. Crossfade 3D scene lighting, stars & atmospheres smoothly with CSS 0.35s theme transition
+    const isReduced = reducedMotionMql.matches;
+    if (Math.abs(targetThemeBlend - themeBlend) > 0.0005) {
+      if (isReduced) {
+        themeBlend = targetThemeBlend;
+      } else {
+        themeBlend += (targetThemeBlend - themeBlend) * (1 - Math.exp(-8.5 * dtSec));
+        if (Math.abs(targetThemeBlend - themeBlend) <= 0.0005) {
+          themeBlend = targetThemeBlend;
+        }
+      }
+      applySceneThemeBlend(themeBlend);
+    }
+
+    // 4. Smoothly interpolate camera spherical coordinates, view offset & lookAt target (dt-normalized)
+    const camLambda = isDragging ? 14 : 7.5;
+    const smooth = isReduced ? 1 : 1 - Math.exp(-camLambda * dtSec);
     camState.azimuth += (camState.targetAzimuth - camState.azimuth) * smooth;
     camState.elevation += (camState.targetElevation - camState.elevation) * smooth;
     camState.distance += (camState.targetDistance - camState.distance) * smooth;
@@ -1521,9 +1647,8 @@
     camState.viewOffsetY += (camState.targetViewOffsetY - camState.viewOffsetY) * smooth;
     camState.lookAt.lerp(camState.desiredLookAt, smooth);
 
-    const rect = container.getBoundingClientRect();
-    const w = Math.max(1, Math.floor(rect.width));
-    const h = Math.max(1, Math.floor(rect.height));
+    const w = stageWidth;
+    const h = stageHeight;
     if (Math.abs(camState.viewOffsetX) > 0.2 || Math.abs(camState.viewOffsetY) > 0.2) {
       camera.setViewOffset(w, h, camState.viewOffsetX, camState.viewOffsetY, w, h);
     } else {
@@ -1538,10 +1663,28 @@
     );
     camera.lookAt(camState.lookAt);
 
-    // 4b. Fade thick orbit highlight ribbon out smoothly on close-up views so only crisp dashed line remains
+    // 4b. Smoothly lerp orbit lines & highlight ribbons (dt-normalized for 60Hz/120Hz parity)
+    const orbitSmooth = isReduced ? 1 : 1 - Math.exp(-10 * dtSec);
+    const colorSmooth = isReduced ? 1 : 1 - Math.exp(-8.5 * dtSec);
     const bandScale = THREE.MathUtils.clamp((camState.distance - 28) / 40, 0, 1);
+
+    orbitLines.forEach((line) => {
+      const targetOp = line.userData.targetOpacity ?? line.material.opacity;
+      const opDiff = targetOp - line.material.opacity;
+      line.material.opacity = Math.abs(opDiff) > 0.001 ? line.material.opacity + opDiff * orbitSmooth : targetOp;
+      if (line.userData.targetColor) {
+        line.material.color.lerp(line.userData.targetColor, colorSmooth);
+      }
+    });
+
     orbitGlowRings.forEach((ring) => {
-      ring.material.opacity = (ring.userData.targetOpacity || 0) * bandScale;
+      const targetOp = (ring.userData.targetOpacity || 0) * bandScale;
+      const opDiff = targetOp - ring.material.opacity;
+      ring.material.opacity = Math.abs(opDiff) > 0.001 ? ring.material.opacity + opDiff * orbitSmooth : targetOp;
+      ring.visible = ring.material.opacity > 0.002;
+      if (ring.userData.targetColor) {
+        ring.material.color.lerp(ring.userData.targetColor, colorSmooth);
+      }
     });
 
     // 5. Render scene & update 2D projected labels
@@ -1553,9 +1696,9 @@
    * 10. Initialization
    * ------------------------------------------------------------------------- */
   populateInfoPanel(BODIES[3]); // Keep hidden DOM synchronized with single source of truth (Earth)
-  applyColorSchemeToMeta();
+  resizeRenderer();
+  applyColorSchemeToMeta(true);
   syncSpeedUI();
   updateBodyPositions(0);
-  resizeRenderer();
-  requestAnimationFrame(animate);
+  startLoop();
 })();

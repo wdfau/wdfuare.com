@@ -24,8 +24,15 @@
   --font-display: "Arial Black", "Helvetica Neue", Arial, sans-serif;
 
   --spine-w: 60px;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 
 /* Map <meta name="color-scheme"> back to CSS color-scheme so manual override wins */
@@ -100,7 +107,7 @@ body {
 }
 
 body {
-  transition: background-color 0.35s ease, color 0.35s ease;
+  transition: background-color 0.35s var(--ease-out-expo), color 0.35s var(--ease-out-expo);
 }
 
 /* Visually hidden helper for screen reader live updates */
@@ -161,7 +168,7 @@ body.is-dragging-canvas {
   align-items: center;
   z-index: 100;
   background: var(--bg);
-  transition: background-color 0.35s ease, border-color 0.35s ease;
+  transition: background-color 0.35s var(--ease-out-expo), border-color 0.35s var(--ease-out-expo);
 }
 
 .spine-text {
@@ -231,12 +238,20 @@ body.is-dragging-canvas {
   color: var(--fg);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+  transition:
+    background-color 0.24s var(--ease-out-expo),
+    color 0.24s var(--ease-out-expo),
+    border-color 0.24s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 .pill:hover {
   background: var(--fg);
   color: var(--bg);
+}
+
+.pill:active {
+  transform: scale(0.96);
 }
 
 .header-meta {
@@ -268,13 +283,51 @@ body.is-dragging-canvas {
   min-block-size: 28px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.22s var(--ease-out-expo),
+    color 0.22s var(--ease-out-expo),
+    border-color 0.22s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 .epoch-btn:hover {
   border-color: var(--fg);
   background: var(--fg);
   color: var(--bg);
+}
+
+.epoch-btn:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .epoch-btn.is-pulsing {
+    animation: epoch-confirm 0.42s var(--ease-out-expo);
+  }
+
+  .epoch-btn.is-pulsing #sim-date {
+    animation: date-snap 0.32s var(--ease-out-expo);
+  }
+}
+
+@keyframes epoch-confirm {
+  0% {
+    box-shadow: 0 0 0 0 var(--fg);
+    transform: scale(0.96);
+  }
+  45% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 26%, transparent);
+    transform: scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+    transform: scale(1);
+  }
+}
+
+@keyframes date-snap {
+  0% { opacity: 0.25; }
+  100% { opacity: 1; }
 }
 
 .epoch-prefix {
@@ -341,8 +394,16 @@ body.is-dragging-canvas {
   transform: translate(-50%, 0);
   padding: 1px 4px;
   background: color-mix(in srgb, var(--bg) 82%, transparent);
-  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-  will-change: transform;
+  transition:
+    opacity 0.22s var(--ease-out-expo),
+    background-color 0.22s var(--ease-out-expo),
+    color 0.22s var(--ease-out-expo);
+  will-change: transform, opacity;
+}
+
+.orbit-label.is-hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .orbit-label.is-highlighted {
@@ -367,6 +428,12 @@ body.is-dragging-canvas {
   user-select: none;
   white-space: nowrap;
   z-index: 4;
+  transition: opacity 0.6s var(--ease-out-expo);
+}
+
+.interaction-hint.is-dismissed {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Info Drawer Card */
@@ -381,11 +448,12 @@ body.is-dragging-canvas {
   opacity: 0;
   visibility: hidden;
   transition:
-    transform 0.48s cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 0.3s ease,
+    transform 0.48s var(--ease-out-expo),
+    opacity 0.28s var(--ease-out-expo),
     visibility 0.48s step-end,
-    background-color 0.35s ease,
-    border-color 0.35s ease;
+    background-color 0.35s var(--ease-out-expo),
+    border-color 0.35s var(--ease-out-expo),
+    box-shadow 0.35s var(--ease-out-expo);
   z-index: 120;
   box-shadow: 10px 10px 0px var(--fg);
   overflow: visible;
@@ -396,17 +464,35 @@ body.is-dragging-canvas {
   opacity: 1;
   visibility: visible;
   transition:
-    transform 0.48s cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 0.25s ease,
+    transform 0.48s var(--ease-out-expo),
+    opacity 0.24s var(--ease-out-expo),
     visibility 0s step-start,
-    background-color 0.35s ease,
-    border-color 0.35s ease;
+    background-color 0.35s var(--ease-out-expo),
+    border-color 0.35s var(--ease-out-expo),
+    box-shadow 0.35s var(--ease-out-expo);
 }
 
 .card-inner {
   padding: 22px 24px 20px;
   max-height: calc(100dvh - 208px);
   overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-inner.is-swapping {
+    animation: card-swap-in 0.26s var(--ease-out-expo);
+  }
+}
+
+@keyframes card-swap-in {
+  from {
+    opacity: 0.22;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 12-point editorial starburst seal positioned cleanly at top-left, never colliding with #close-btn */
@@ -496,12 +582,19 @@ body.is-dragging-canvas {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s var(--ease-out-expo),
+    color 0.2s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 #close-btn:hover {
   background: var(--fg);
   color: var(--bg);
+}
+
+#close-btn:active {
+  transform: scale(0.96);
 }
 
 .card-body {
@@ -579,12 +672,19 @@ body.is-dragging-canvas {
   min-block-size: 28px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s var(--ease-out-expo),
+    color 0.2s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 .overview-btn:hover {
   background: var(--fg);
   color: var(--bg);
+}
+
+.overview-btn:active {
+  transform: scale(0.96);
 }
 
 /* Unified responsive bottom dock (prevents nav-list / speed-control collisions at every width) */
@@ -621,7 +721,11 @@ body.is-dragging-canvas {
   color: var(--fg);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition:
+    background-color 0.2s var(--ease-out-expo),
+    color 0.2s var(--ease-out-expo),
+    border-color 0.2s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 .nav-item:hover,
@@ -629,6 +733,10 @@ body.is-dragging-canvas {
 .nav-item[aria-pressed="true"] {
   background: var(--fg);
   color: var(--bg);
+}
+
+.nav-item:active {
+  transform: scale(0.96);
 }
 
 .speed-control {
@@ -664,13 +772,20 @@ body.is-dragging-canvas {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition:
+    background-color 0.2s var(--ease-out-expo),
+    color 0.2s var(--ease-out-expo),
+    transform 0.16s var(--ease-out-expo);
 }
 
 .speed-btn:hover,
 .play-btn[aria-pressed="true"] {
   background: var(--fg);
   color: var(--bg);
+}
+
+.speed-btn:active {
+  transform: scale(0.96);
 }
 
 .play-btn .icon-play {
@@ -711,6 +826,15 @@ body.is-dragging-canvas {
   background: var(--fg);
   box-shadow: 0 0 0 2px var(--bg);
   cursor: pointer;
+  transition: transform 0.18s var(--ease-out-expo), background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#speed-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+#speed-slider:active::-webkit-slider-thumb {
+  transform: scale(1.28);
 }
 
 #speed-slider::-moz-range-thumb {
@@ -721,6 +845,15 @@ body.is-dragging-canvas {
   border: none;
   box-shadow: 0 0 0 2px var(--bg);
   cursor: pointer;
+  transition: transform 0.18s var(--ease-out-expo), background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#speed-slider:hover::-moz-range-thumb {
+  transform: scale(1.18);
+}
+
+#speed-slider:active::-moz-range-thumb {
+  transform: scale(1.28);
 }
 
 /* Tablet / medium desktop breakpoint */
@@ -903,8 +1036,38 @@ body.is-dragging-canvas {
   .nav-item,
   .speed-btn,
   #close-btn,
-  .orbit-label {
-    transition: none !important;
+  .overview-btn,
+  .orbit-label,
+  .interaction-hint,
+  .fallback-orbit,
+  .fallback-planet,
+  #speed-slider::-webkit-slider-thumb,
+  #speed-slider::-moz-range-thumb {
+    transition:
+      color 0.12s ease,
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      opacity 0.12s ease !important;
+  }
+
+  .info-card {
+    transition: opacity 0.12s ease, visibility 0s !important;
+  }
+
+  .pill:active,
+  .epoch-btn:active,
+  #close-btn:active,
+  .overview-btn:active,
+  .nav-item:active,
+  .speed-btn:active,
+  #speed-slider:hover::-webkit-slider-thumb,
+  #speed-slider:active::-webkit-slider-thumb,
+  #speed-slider:hover::-moz-range-thumb,
+  #speed-slider:active::-moz-range-thumb,
+  .fallback-body:hover .fallback-planet,
+  .fallback-body:focus-visible .fallback-planet,
+  .fallback-body.is-active .fallback-planet {
+    transform: none;
   }
 }
 
@@ -951,7 +1114,7 @@ body.is-dragging-canvas {
   stroke-opacity: 0.24;
   stroke-width: 1;
   stroke-dasharray: 4 4;
-  transition: stroke-opacity 0.2s ease, stroke-width 0.2s ease;
+  transition: stroke-opacity 0.22s var(--ease-out-expo), stroke-width 0.22s var(--ease-out-expo);
 }
 
 .fallback-orbit.is-active {
@@ -968,7 +1131,7 @@ body.is-dragging-canvas {
 .fallback-planet {
   stroke: var(--bg);
   stroke-width: 1.5;
-  transition: transform 0.2s ease, stroke-width 0.2s ease;
+  transition: transform 0.22s var(--ease-out-expo), stroke-width 0.22s var(--ease-out-expo);
   transform-box: fill-box;
   transform-origin: center;
 }

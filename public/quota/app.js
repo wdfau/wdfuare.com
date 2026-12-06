@@ -96,7 +96,7 @@
     if (!ui.settingsOpen) { root.innerHTML = ''; return; }
     const provider = providerFor();
     const position = ui.windowPosition ? `style="left:${ui.windowPosition.x}px;top:${ui.windowPosition.y}px;transform:none"` : '';
-    root.innerHTML = `<section class="settings-window" ${position} aria-label="账号设置"><aside class="settings-sidebar"><div class="traffic-lights"><button class="traffic-close" data-action="close-settings" aria-label="关闭设置窗口"></button><span class="traffic-yellow"></span><span class="traffic-green"></span></div><p class="sidebar-label">平台</p><div class="platform-nav" role="tablist" aria-label="选择设置平台">${currentData().map(item => `<button role="tab" aria-selected="${item.id === provider.id}" data-action="select-provider" data-provider="${item.id}">${brand(item)}${item.name}</button>`).join('')}</div></aside><div class="settings-main"><div class="window-titlebar">设置</div><h3>${provider.name}</h3><p class="settings-subtitle">管理此平台的显示方式与登录账号</p><div class="visibility-setting"><div><strong>在总览中显示</strong><small>显示当前登录账号的最短周期额度</small></div><button class="switch" role="switch" aria-checked="${provider.visible}" aria-label="在总览中显示 ${provider.name}" data-action="toggle-visible"></button></div><div class="accounts-heading"><strong>登录账号</strong><button class="mac-button" data-action="add-account">添加账号</button></div><div class="settings-accounts">${provider.accounts.map(account => `<div class="settings-account-row ${account.id === provider.currentId ? 'is-current' : ''}"><span class="account-avatar">${escape(account.alias.slice(0,1))}</span><div class="account-info"><strong>${escape(account.alias)}</strong><span>${escape(account.email)}</span><small>${account.id === provider.currentId ? '当前登录' : '已连接'}</small></div><div class="account-actions">${account.id !== provider.currentId ? `<button class="mac-button" data-action="switch-account" data-account="${account.id}">切换</button>` : ''}<button class="mac-button" data-action="rename" data-account="${account.id}" aria-label="编辑${escape(account.alias)}">编辑</button></div></div>`).join('')}</div><p class="settings-note">邮箱用于核对账号，此处为网页演示数据</p></div></section>`;
+    root.innerHTML = `<section class="settings-window" ${position} aria-label="账号设置"><aside class="settings-sidebar"><div class="traffic-lights"><button class="traffic-close" data-action="close-settings" aria-label="关闭设置窗口"></button><span class="traffic-yellow"></span><span class="traffic-green"></span></div><p class="sidebar-label">平台</p><div class="platform-nav" role="tablist" aria-label="选择设置平台">${currentData().map(item => `<button role="tab" aria-selected="${item.id === provider.id}" data-action="select-provider" data-provider="${item.id}">${brand(item)}${item.name}</button>`).join('')}</div></aside><div class="settings-main"><div class="window-titlebar">设置</div><div class="settings-body"><h3>${provider.name}</h3><p class="settings-subtitle">管理此平台的显示方式与登录账号</p><div class="visibility-setting"><div><strong>在总览中显示</strong><small>显示当前登录账号的最短周期额度</small></div><button class="switch" role="switch" aria-checked="${provider.visible}" aria-label="在总览中显示 ${provider.name}" data-action="toggle-visible"></button></div><div class="accounts-heading"><strong>登录账号</strong><button class="mac-button" data-action="add-account">添加账号</button></div><div class="settings-accounts">${provider.accounts.map(account => `<div class="settings-account-row ${account.id === provider.currentId ? 'is-current' : ''}"><span class="account-avatar">${escape(account.alias.slice(0,1))}</span><div class="account-info"><strong>${escape(account.alias)}</strong><span>${escape(account.email)}</span><small>${account.id === provider.currentId ? '当前登录' : '已连接'}</small></div><div class="account-actions">${account.id !== provider.currentId ? `<button class="mac-button" data-action="switch-account" data-account="${account.id}">切换</button>` : ''}<button class="mac-button" data-action="rename" data-account="${account.id}" aria-label="编辑${escape(account.alias)}">编辑</button></div></div>`).join('')}</div><p class="settings-note">邮箱用于核对账号，此处为网页演示数据</p></div></div></section>`;
   }
 
   function nextDemoAccount(provider) {
@@ -290,8 +290,17 @@
       case 'back': ui.panelView = 'overview'; break;
       case 'open-settings': ui.settingsOpen = true; break;
       case 'close-settings': ui.settingsOpen = false; ui.panelOpen = true; ui.windowPosition = null; break;
-      case 'select-provider': ui.providerId = button.dataset.provider; break;
-      case 'toggle-visible': providerFor().visible = !providerFor().visible; break;
+      case 'select-provider':
+        if (ui.providerId === button.dataset.provider) return;
+        ui.providerId = button.dataset.provider;
+        break;
+      case 'toggle-visible': {
+        const provider = providerFor();
+        provider.visible = !provider.visible;
+        button.setAttribute('aria-checked', String(provider.visible));
+        renderPanel();
+        return;
+      }
       case 'rename': {
         const account = providerFor().accounts.find(item => item.id === button.dataset.account);
         ui.modal = { type: 'rename', providerId: ui.providerId, accountId: account.id, draft: account.alias };
@@ -323,10 +332,35 @@
         } else { ui.modal = null; toast('演示账号已添加'); }
         break;
       }
-      case 'refresh': state.updatedLabel = '刚刚更新'; toast('额度已更新'); break;
+      case 'refresh': {
+        state.updatedLabel = '刚刚更新';
+        const label = $('.app-panel .update-label');
+        if (label) label.innerHTML = `<span class="live-dot"></span>${state.updatedLabel}`;
+        const icon = button.querySelector('img, svg');
+        if (icon && !reducedMotion.matches) {
+          button.classList.remove('is-spinning');
+          void icon.offsetWidth;
+          button.classList.add('is-spinning');
+          const anim = icon.getAnimations?.().find(a => a.animationName === 'refresh-spin') || icon.getAnimations?.()[0];
+          if (anim) anim.finished.then(() => { if (!icon.getAnimations?.().length) button.classList.remove('is-spinning'); }, () => {});
+          else button.classList.remove('is-spinning');
+        }
+        toast('额度已更新');
+        return;
+      }
       default: return;
     }
     renderAll();
+    if (action === 'select-provider') {
+      const body = $('.settings-body');
+      if (body && !reducedMotion.matches) {
+        body.classList.add('is-entering');
+        const anim = body.getAnimations?.().find(a => a.animationName === 'settings-tab-in') || body.getAnimations?.()[0];
+        if (anim) anim.finished.then(() => body.classList.remove('is-entering'), () => {});
+        else body.classList.remove('is-entering');
+      }
+      $(`[data-action="select-provider"][data-provider="${ui.providerId}"]`)?.focus({ preventScroll: true });
+    }
     if (action === 'rename') focusName();
     else if (ui.modal) focusModal();
     else if (action === 'close-modal' && state.focusReturn) $(state.focusReturn)?.focus({ preventScroll: true });
@@ -424,6 +458,20 @@
 
   class Cancelled extends Error {}
   let runId = 0; let hovered = null;
+  let demoInView = false; let demoStarted = false; let demoStartReady = false;
+  const pauseListeners = new Set(); const resumeListeners = new Set();
+  const isDemoPaused = () => !demoInView || document.hidden;
+  const pauseDemoPlayback = () => { for (const fn of [...pauseListeners]) fn(); };
+  const syncDemoPlayback = () => {
+    if (isDemoPaused() || state.mode !== 'guided' || reducedMotion.matches) return;
+    if (!demoStarted) {
+      if (!demoStartReady) return;
+      demoStarted = true;
+      playChapter(0, { jump: false });
+      return;
+    }
+    for (const fn of [...resumeListeners]) fn();
+  };
   const cursor = { x: 1180, y: 250 };
   const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   function setCursor(x, y) {
@@ -441,7 +489,30 @@
 
   function director(id) {
     const alive = () => { if (id !== runId || state.mode !== 'guided') throw new Cancelled(); };
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms)).then(alive);
+    const wait = ms => new Promise((resolve, reject) => {
+      let remaining = ms; let timer = 0; let startedAt = 0;
+      const cleanup = () => { clearTimeout(timer); timer = 0; pauseListeners.delete(onPause); resumeListeners.delete(tick); };
+      const onPause = () => {
+        if (!timer) return;
+        clearTimeout(timer); timer = 0;
+        remaining = Math.max(0, remaining - (performance.now() - startedAt));
+        if (id !== runId || state.mode !== 'guided') { cleanup(); reject(new Cancelled()); return; }
+        resumeListeners.add(tick);
+      };
+      const tick = () => {
+        resumeListeners.delete(tick);
+        if (id !== runId || state.mode !== 'guided') { cleanup(); reject(new Cancelled()); return; }
+        if (isDemoPaused()) { resumeListeners.add(tick); return; }
+        startedAt = performance.now();
+        pauseListeners.add(onPause);
+        timer = setTimeout(() => {
+          cleanup();
+          if (id !== runId || state.mode !== 'guided') reject(new Cancelled());
+          else resolve();
+        }, remaining);
+      };
+      tick();
+    });
     // One eased, slightly curved path; it keeps tracking the target while that target animates in.
     const glide = (selector, fx = .5, fy = .5) => new Promise((resolve, reject) => {
       hovered?.classList.remove('is-demo-hover'); hovered = null;
@@ -450,20 +521,40 @@
       const distance = Math.hypot(first.x - from.x, first.y - from.y);
       const duration = clamp(360 + distance * .75, 420, 1000);
       const bend = Math.min(36, distance * .1);
-      const begin = performance.now();
+      let elapsed = 0; let lastTs = 0; let rafId = 0;
+      const cleanup = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } pauseListeners.delete(onPause); resumeListeners.delete(kick); };
+      const onPause = () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        lastTs = 0;
+        if (id !== runId || state.mode !== 'guided') { cleanup(); reject(new Cancelled()); return; }
+        resumeListeners.add(kick);
+      };
       const frame = now => {
-        if (id !== runId || state.mode !== 'guided') { reject(new Cancelled()); return; }
-        const t = clamp((now - begin) / duration); const e = easeInOut(t);
+        rafId = 0;
+        if (id !== runId || state.mode !== 'guided') { cleanup(); reject(new Cancelled()); return; }
+        if (isDemoPaused()) { lastTs = 0; resumeListeners.add(kick); return; }
+        if (lastTs) elapsed += Math.min(50, Math.max(0, now - lastTs));
+        lastTs = now;
+        const t = clamp(elapsed / duration); const e = easeInOut(t);
         const to = pointOf(selector, fx, fy) || first;
         const dx = to.x - from.x; const dy = to.y - from.y; const length = Math.hypot(dx, dy) || 1;
         const cx = (from.x + to.x) / 2 - dy / length * bend; const cy = (from.y + to.y) / 2 + dx / length * bend;
         const u = 1 - e;
         setCursor(u * u * from.x + 2 * u * e * cx + e * e * to.x, u * u * from.y + 2 * u * e * cy + e * e * to.y);
-        if (t < 1) { requestAnimationFrame(frame); return; }
+        if (t < 1) { rafId = requestAnimationFrame(frame); return; }
+        cleanup();
         hovered = $(selector, $('#desktop')); hovered?.classList.add('is-demo-hover');
         resolve();
       };
-      requestAnimationFrame(frame);
+      const kick = () => {
+        resumeListeners.delete(kick);
+        if (id !== runId || state.mode !== 'guided') { cleanup(); reject(new Cancelled()); return; }
+        if (isDemoPaused()) { resumeListeners.add(kick); return; }
+        lastTs = performance.now();
+        pauseListeners.add(onPause);
+        rafId = requestAnimationFrame(frame);
+      };
+      kick();
     });
     const press = selector => {
       const pointer = $('#demo-cursor');
@@ -576,12 +667,21 @@
     heading.classList.remove('is-swapping'); void heading.offsetWidth; heading.classList.add('is-swapping');
   }
 
-  function stopPlay() { runId++; hovered?.classList.remove('is-demo-hover'); hovered = null; }
+  function stopPlay() {
+    runId++;
+    hovered?.classList.remove('is-demo-hover');
+    hovered = null;
+    for (const fn of [...pauseListeners]) fn();
+    for (const fn of [...resumeListeners]) fn();
+    pauseListeners.clear();
+    resumeListeners.clear();
+  }
   // Chapters play on a timer, never on scroll. A jump starts from how the previous chapter left the screen.
   async function playChapter(index, { jump = true } = {}) {
     stopPlay();
     const id = runId;
     if (reducedMotion.matches) return;
+    demoStarted = true;
     if (jump) { const scene = sceneFor(index - 1); state.guidedData = scene.data; state.guidedUI = scene.ui; renderAll(); }
     showChapter(index);
     try {
@@ -674,15 +774,23 @@
     if (state.mode === 'manual' && state.manualUI.windowPosition) { state.manualUI.windowPosition = null; renderAll(); }
   });
   new ResizeObserver(applyCamera).observe($('#macbook'));
+  const viewer = new IntersectionObserver(entries => {
+    const entry = entries.at(-1);
+    if (!entry) return;
+    demoInView = entry.isIntersecting;
+    if (entry.intersectionRatio >= .5) demoStartReady = true;
+    if (isDemoPaused()) pauseDemoPlayback();
+    else syncDemoPlayback();
+  }, { threshold: [0, .5] });
+  viewer.observe($('#macbook'));
+  document.addEventListener('visibilitychange', () => {
+    if (isDemoPaused()) pauseDemoPlayback();
+    else syncDemoPlayback();
+  });
   if (reducedMotion.matches) enterManual();
   else {
     const start = sceneFor(-1); state.guidedData = start.data; state.guidedUI = start.ui;
     renderAll(); showChapter(0); setCursor(cursor.x, cursor.y);
-    // Start the first chapter once the demo is actually on screen; scrolling never drives it.
-    const viewer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting) && state.mode === 'guided') { viewer.disconnect(); playChapter(0, { jump: false }); }
-    }, { threshold: .5 });
-    viewer.observe($('#macbook'));
   }
   // Dot field behind the whole page: React Bits DotGrid (dotgrid.js), tuned for the light Apple palette.
   if (window.createDotGrid) {
@@ -700,13 +808,14 @@
       shockIgnore: 'a, button, input, select, textarea, label, summary, [role="button"], .screen-corner, .setup-preview',
       quiet: softQuiet + ', .screen-corner, .bento > article, .setup-steps, .setup-preview, .provider-marquee, .support-details',
       quietSoft: softQuiet,
-      quietWhole: '.screen-corner, .provider-marquee'
+      quietWhole: '.screen-corner, .provider-marquee, .bento > article, .setup-steps, .setup-preview, .support-details'
     });
   }
 
   // The hero title keeps still; its colour rings centre on wherever the pointer is.
   (() => {
     const lines = $$('.hero-line');
+    if (!lines.length) return;
     const glow = lines.map(() => ({ x: 0, y: 0, tx: 0, ty: 0, ready: false }));
     let frame = 0;
     const centre = () => lines.forEach((line, i) => { glow[i].tx = line.offsetWidth / 2; glow[i].ty = line.offsetHeight / 2; });
@@ -733,9 +842,14 @@
   // Inside the demo, the visitor's own pointer carries a "You" tag so it never looks like the Demo cursor.
   (() => {
     const tag = $('#you-tag'); const desktop = $('#desktop');
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    desktop.addEventListener('pointermove', event => { tag.hidden = false; tag.style.transform = `translate(${event.clientX + 14}px, ${event.clientY + 20}px)`; });
-    desktop.addEventListener('pointerleave', () => { tag.hidden = true; });
+    if (!tag || !desktop || !window.matchMedia('(pointer: fine)').matches) return;
+    tag.hidden = false;
+    desktop.addEventListener('pointermove', event => {
+      tag.style.transform = `translate3d(${event.clientX + 14}px, ${event.clientY + 20}px, 0)`;
+      tag.classList.add('is-visible');
+    }, { passive: true });
+    desktop.addEventListener('pointerleave', () => { tag.classList.remove('is-visible'); });
+    window.addEventListener('blur', () => { tag.classList.remove('is-visible'); });
   })();
 
   document.documentElement.dataset.demoReady = 'true';

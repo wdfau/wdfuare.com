@@ -24,6 +24,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <div className="scroll-progress-bar" aria-hidden="true" />
       <main>
         <HeroSection onContact={handleOpenContact} />
         <MarqueeSection />

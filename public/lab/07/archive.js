@@ -66,10 +66,59 @@ const profile = get("profile");
 const about = get("about");
 const menu = document.querySelector(".menu-toggle");
 const nav = get("navigation");
+const emptyState = get("empty-state");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let openId = null;
+let profileImageToken = 0;
+let supportsDisplayTransition;
 let view = readView();
 let saved = readBookmarks() ?? new Set();
 let persistentShelf = true;
+
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
+async function closeTopLayer(element) {
+  if (!element.open) return;
+  if (!supportsTopLayerExit()) {
+    if (element.hasAttribute("data-closing")) return;
+    element.setAttribute("data-closing", "");
+    const animations = element.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map(a => a.finished)),
+        new Promise(resolve => setTimeout(resolve, 2000))
+      ]);
+    }
+    if (!element.hasAttribute("data-closing")) return;
+    element.removeAttribute("data-closing");
+  }
+  element.close();
+}
+
+function replayAnimation(element, className) {
+  if (reducedMotion.matches) return;
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+  element.addEventListener("animationend", () => element.classList.remove(className), { once: true });
+}
 
 function readBookmarks() {
   try {
@@ -115,9 +164,10 @@ function setPortrait(img, pet) {
   img.style.objectPosition = pet.crop;
 }
 
-function createRow(pet) {
+function createRow(pet, index) {
   const row = template.content.firstElementChild.cloneNode(true);
   row.dataset.id = pet.id;
+  row.style.setProperty("--row-delay", Math.min(index, 8) * 24 + "ms");
   row.querySelector(".entry-id").textContent = pet.id;
   const nameButton = row.querySelector(".record-name");
   nameButton.setAttribute("aria-label", "Open " + pet.name + "’s companion file");
@@ -149,12 +199,15 @@ function renderRegistry() {
     if (current) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
-  records.replaceChildren(...rows.map(createRow));
-  get("empty-state").hidden = rows.length > 0;
+  records.replaceChildren(...rows.map((pet, index) => createRow(pet, index)));
+  emptyState.hidden = rows.length > 0;
   if (!rows.length) {
     get("empty-title").textContent = saved.size ? "No saved records in this collection." : "Your saved shelf is empty.";
     get("empty-copy").textContent = saved.size ? "Choose all species to see the companions you’ve bookmarked." : "Open a companion file and choose Save record to keep it here.";
     get("empty-reset").textContent = saved.size ? "Show all saved records" : "Browse the registry";
+    replayAnimation(emptyState, "is-entering");
+  } else {
+    emptyState.classList.remove("is-entering");
   }
   const count = rows.length + (rows.length === 1 ? " record" : " records");
   get("record-count").textContent = isNew ? "Showing " + latestCount + " of " + companions.length + " records" : count + (isSaved ? " on your shelf" : " in this collection");
@@ -168,12 +221,50 @@ function updateSaveButton() {
   button.querySelector("span").textContent = isSaved ? "Unsave record" : "Save record";
 }
 
+async function loadProfilePortrait(img, pet) {
+  const token = ++profileImageToken;
+  const src = "assets/" + pet.image + ".webp";
+  const alt = "Photograph of " + pet.name;
+  if (img.getAttribute("src") === src && img.complete && img.naturalWidth > 0) {
+    img.style.objectPosition = pet.crop;
+    img.alt = alt;
+    img.classList.remove("is-loading");
+    return;
+  }
+  img.classList.add("is-loading");
+  img.alt = alt;
+  const loader = new Image();
+  loader.src = src;
+  try {
+    if (typeof loader.decode === "function") {
+      await loader.decode();
+    } else if (!loader.complete) {
+      await new Promise((resolve, reject) => {
+        loader.addEventListener("load", resolve, { once: true });
+        loader.addEventListener("error", reject, { once: true });
+      });
+    }
+  } catch {
+    // Keep going so broken-image alt text is not left hidden.
+  }
+  if (token !== profileImageToken) return;
+  img.src = src;
+  img.style.objectPosition = pet.crop;
+  try {
+    if (typeof img.decode === "function") await img.decode();
+  } catch {
+    // Keep assigned src.
+  }
+  if (token !== profileImageToken) return;
+  requestAnimationFrame(() => {
+    if (token === profileImageToken) img.classList.remove("is-loading");
+  });
+}
+
 function openProfile(pet) {
   openId = pet.id;
   profile.dataset.collection = pet.collection;
-  const img = get("profile-image");
-  setPortrait(img, pet);
-  img.alt = "Photograph of " + pet.name;
+  loadProfilePortrait(get("profile-image"), pet);
   get("profile-class").textContent = collections[pet.collection].label;
   get("profile-id").textContent = pet.id;
   get("profile-name").textContent = pet.name;
@@ -185,20 +276,42 @@ function openProfile(pet) {
   status.className = badgeStyle(pet.status);
   status.textContent = pet.status;
   updateSaveButton();
-  profile.showModal();
+  profile.removeAttribute("data-closing");
+  if (!profile.open) profile.showModal();
   profile.querySelector(".profile-layout").scrollTop = 0;
 }
 
-function closeMenu(restoreFocus = false) {
+async function closeMenu(restoreFocus = false, immediate = false) {
   if (menu.getAttribute("aria-expanded") !== "true") return;
   menu.setAttribute("aria-expanded", "false");
-  nav.classList.remove("is-open");
   if (restoreFocus) menu.focus();
+  if (immediate || canTransitionDisplay()) {
+    nav.removeAttribute("data-closing");
+    nav.classList.remove("is-open");
+    return;
+  }
+  nav.setAttribute("data-closing", "");
+  const animations = nav.getAnimations();
+  if (animations.length > 0) {
+    await Promise.race([
+      Promise.allSettled(animations.map(a => a.finished)),
+      new Promise(resolve => setTimeout(resolve, 600))
+    ]);
+  }
+  if (nav.hasAttribute("data-closing")) {
+    nav.removeAttribute("data-closing");
+    nav.classList.remove("is-open");
+  }
 }
 menu.addEventListener("click", () => {
   const expanded = menu.getAttribute("aria-expanded") === "true";
-  menu.setAttribute("aria-expanded", String(!expanded));
-  nav.classList.toggle("is-open", !expanded);
+  if (expanded) {
+    closeMenu();
+  } else {
+    menu.setAttribute("aria-expanded", "true");
+    nav.removeAttribute("data-closing");
+    nav.classList.add("is-open");
+  }
 });
 document.addEventListener("click", event => {
   const link = event.target.closest("a[data-collection]");
@@ -213,10 +326,14 @@ document.addEventListener("keydown", event => {
 nav.addEventListener("focusout", event => {
   if (event.relatedTarget && !event.relatedTarget.closest(".masthead")) closeMenu();
 });
-matchMedia("(max-width: 59.99rem)").addEventListener("change", () => closeMenu());
+matchMedia("(max-width: 59.99rem)").addEventListener("change", () => closeMenu(false, true));
 
 species.addEventListener("change", () => goToView(viewHash(view.mode === "saved" ? "saved" : "all", species.value)));
-savedButton.addEventListener("click", () => goToView(viewHash(view.mode === "saved" ? "all" : "saved", view.species)));
+savedButton.addEventListener("click", () => {
+  const nextSaved = view.mode !== "saved";
+  goToView(viewHash(nextSaved ? "saved" : "all", view.species));
+  if (nextSaved) replayAnimation(savedButton.querySelector(".bookmark"), "is-popping");
+});
 allButton.addEventListener("click", () => goToView(viewHash(view.mode === "all" && view.species === "all" ? "new" : "all")));
 get("empty-reset").addEventListener("click", () => goToView(viewHash(saved.size ? "saved" : "all"), true));
 records.addEventListener("click", event => {
@@ -225,11 +342,16 @@ records.addEventListener("click", event => {
 });
 get("save-file").addEventListener("click", () => {
   const next = (persistentShelf ? readBookmarks() : null) ?? new Set(saved);
-  if (next.has(openId)) next.delete(openId);
-  else next.add(openId);
+  const adding = !next.has(openId);
+  if (adding) next.add(openId);
+  else next.delete(openId);
   saved = next;
   try { localStorage.setItem(storageKey, JSON.stringify([...saved])); } catch { persistentShelf = false; }
   updateSaveButton();
+  if (adding) {
+    replayAnimation(get("save-file").querySelector(".bookmark"), "is-popping");
+    replayAnimation(savedButton.querySelector(".bookmark"), "is-popping");
+  }
   renderRegistry();
 });
 window.addEventListener("storage", event => {
@@ -238,13 +360,20 @@ window.addEventListener("storage", event => {
   updateSaveButton();
   renderRegistry();
 });
-get("about-open").addEventListener("click", () => about.showModal());
+get("about-open").addEventListener("click", () => {
+  about.removeAttribute("data-closing");
+  if (!about.open) about.showModal();
+});
 for (const dialog of [profile, about]) {
-  dialog.querySelector("[data-dismiss]").addEventListener("click", () => dialog.close());
+  dialog.querySelector("[data-dismiss]").addEventListener("click", () => closeTopLayer(dialog));
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeTopLayer(dialog);
+  });
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return;
     const box = dialog.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeTopLayer(dialog);
   });
 }
 profile.addEventListener("close", () => {

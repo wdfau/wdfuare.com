@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowUp, Check, Copy } from 'lucide-react'
 import { CONTACT_EMAIL, OWNER_NAME } from '../data/portfolio'
 import { copyText } from '../utils/clipboard'
+import { REDUCED_MOTION_QUERY, resetMagneticSurface, updateMagneticSurface } from '../utils/motion'
 import { ContactButton } from './ContactButton'
 import { FadeIn } from './FadeIn'
 
@@ -13,7 +14,8 @@ export function FooterSection({ onContact }: FooterSectionProps) {
   const [copied, setCopied] = useState(false)
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
   }
 
   const handleCopyEmail = async () => {
@@ -71,7 +73,18 @@ export function FooterSection({ onContact }: FooterSectionProps) {
             </button>
           </nav>
 
-          <button type="button" className="footer-top-btn" onClick={scrollToTop}>
+          <button
+            type="button"
+            className="footer-top-btn"
+            onPointerMove={(event: ReactPointerEvent<HTMLButtonElement>) =>
+              updateMagneticSurface(event, 5, 3)
+            }
+            onPointerLeave={(event: ReactPointerEvent<HTMLButtonElement>) =>
+              resetMagneticSurface(event.currentTarget)
+            }
+            onBlur={(event) => resetMagneticSurface(event.currentTarget)}
+            onClick={scrollToTop}
+          >
             <span>Back to top</span>
             <ArrowUp size={15} aria-hidden="true" />
           </button>

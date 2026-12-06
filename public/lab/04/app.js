@@ -124,6 +124,12 @@
     smoothPointerX: 0,
     smoothPointerY: 0,
     pointerInStage: false,
+    cursorTargetX: 0,
+    cursorTargetY: 0,
+    cursorX: 0,
+    cursorY: 0,
+    cursorVisible: false,
+    cursorInitialized: false,
     recordedUrl: null,
     recordedAudio: null,
     isPlayingClip: false,
@@ -500,7 +506,11 @@
   }
 
   for (const key of SOUND_KEYS) {
-    nodeButtons[key].addEventListener('click', () => {
+    const btn = nodeButtons[key];
+    btn.addEventListener('animationend', () => {
+      btn.classList.remove('is-pin-pulse');
+    });
+    btn.addEventListener('click', () => {
       if (state.pinnedProfile === key) {
         state.pinnedProfile = null;
         announce('Returned to automatic sound classification.');
@@ -508,6 +518,11 @@
         state.pinnedProfile = key;
         if (!state.isRecording) {
           setRecordingState(true);
+        }
+        if (!state.reducedMotion) {
+          btn.classList.remove('is-pin-pulse');
+          void btn.offsetWidth;
+          btn.classList.add('is-pin-pulse');
         }
         announce(`Focused acoustic profile on ${SOUND_META[key].name}.`);
       }
@@ -614,24 +629,26 @@
     state.targetScores.traffic = boost === 'traffic' ? Math.min(98, rawTraffic + 20) : rawTraffic;
     state.targetScores.ambient = boost === 'ambient' ? Math.min(98, rawAmbient + 20) : rawAmbient;
 
-    // Symmetrical 32-bar display mapped from FFT bins (log-ish spread)
+    // Symmetrical 32-bar display mapped from FFT bins (log-ish spread, dt-normalized)
     const half = BAR_COUNT / 2;
+    const specLerp = 1 - Math.exp(-44 * dt);
     for (let i = 0; i < half; i++) {
       const norm = i / (half - 1);
       const binIndex = Math.min(binCount - 1, Math.floor(2 + Math.pow(norm, 1.45) * 92));
       const val = freqData[binIndex] / 255;
       const rightIdx = half + i;
       const leftIdx = half - 1 - i;
-      state.spectrum[rightIdx] = state.spectrum[rightIdx] * 0.48 + val * 0.52;
-      state.spectrum[leftIdx] = state.spectrum[leftIdx] * 0.48 + val * 0.52;
+      state.spectrum[rightIdx] += (val - state.spectrum[rightIdx]) * specLerp;
+      state.spectrum[leftIdx] += (val - state.spectrum[leftIdx]) * specLerp;
     }
 
     const energy = Math.min(1, Math.max(0.06, totalAvg * 2.4 + rms * 2.2));
-    const lerp = Math.min(1, dt * 8);
+    const lerp = 1 - Math.exp(-8 * dt);
+    const transLerp = 1 - Math.exp(-12 * dt);
     state.audioEnergy += (energy - state.audioEnergy) * lerp;
     state.voiceEnergy += (Math.min(1, voiceAvg * 2.3) - state.voiceEnergy) * lerp;
     state.bassEnergy += (Math.min(1, lowAvg * 2.2) - state.bassEnergy) * lerp;
-    state.transientEnergy += (Math.min(1, fluxNorm + crestBoost * 0.5) - state.transientEnergy) * Math.min(1, dt * 12);
+    state.transientEnergy += (Math.min(1, fluxNorm + crestBoost * 0.5) - state.transientEnergy) * transLerp;
   }
 
   let simKeyBurst = 0;
@@ -695,8 +712,9 @@
     if (pin === 'keyboard') targetDb = 44 + simKeyBurst * 14;
     state.dbValue = targetDb;
 
-    // Populate 32 waveform bars with realistic center-weighted speech spectrum
+    // Populate 32 waveform bars with realistic center-weighted speech spectrum (dt-normalized)
     const half = BAR_COUNT / 2;
+    const specLerp = 1 - Math.exp(-36 * dt);
     for (let i = 0; i < BAR_COUNT; i++) {
       const distFromCenter = Math.abs(i - (half - 0.5)) / half;
       const bell = Math.exp(-distFromCenter * distFromCenter * 2.8);
@@ -715,10 +733,11 @@
         amp = bell * (0.14 + 0.1 * Math.sin(timeSec * 2.1 + i * 0.4));
       }
       amp = Math.max(0.06, Math.min(1, amp));
-      state.spectrum[i] = state.spectrum[i] * 0.55 + amp * 0.45;
+      state.spectrum[i] += (amp - state.spectrum[i]) * specLerp;
     }
 
-    const lerp = Math.min(1, dt * 6);
+    const lerp = 1 - Math.exp(-6 * dt);
+    const transLerp = 1 - Math.exp(-10 * dt);
     const eVoice = pin === 'ambient' ? 0.18 : 0.24 + speechWave * 0.56;
     const eBass = pin === 'traffic' ? 0.55 + trafficWave * 0.4 : 0.18 + trafficWave * 0.28;
     const eTrans = pin === 'keyboard' ? 0.35 + simKeyBurst * 0.65 : simKeyBurst * 0.55;
@@ -727,11 +746,11 @@
     state.audioEnergy += (eTotal - state.audioEnergy) * lerp;
     state.voiceEnergy += (eVoice - state.voiceEnergy) * lerp;
     state.bassEnergy += (eBass - state.bassEnergy) * lerp;
-    state.transientEnergy += (eTrans - state.transientEnergy) * Math.min(1, dt * 10);
+    state.transientEnergy += (eTrans - state.transientEnergy) * transLerp;
   }
 
   function updatePausedDecay(dt) {
-    const decay = Math.min(1, dt * 4.5);
+    const decay = 1 - Math.exp(-4.5 * dt);
     state.audioEnergy += (0.08 - state.audioEnergy) * decay;
     state.voiceEnergy += (0.1 - state.voiceEnergy) * decay;
     state.bassEnergy += (0.08 - state.bassEnergy) * decay;
@@ -756,9 +775,10 @@
     }
     state.lastTimerTick = nowMs;
 
-    // Smooth dB & confidence values
-    const scoreLerp = Math.min(1, dt * 3.8);
-    state.smoothDb += (state.dbValue - state.smoothDb) * Math.min(1, dt * 5);
+    // Smooth dB & confidence values (dt-normalized)
+    const scoreLerp = 1 - Math.exp(-3.8 * dt);
+    const dbLerp = 1 - Math.exp(-5.0 * dt);
+    state.smoothDb += (state.dbValue - state.smoothDb) * dbLerp;
 
     let bestKey = 'voice';
     let bestVal = -1;
@@ -771,13 +791,13 @@
     }
     state.dominantKey = bestKey;
 
-    // Update 32 waveform bars every frame
-    const motionScale = state.reducedMotion ? 0.35 : 1.0;
+    // Update 32 waveform bars every frame via GPU-composited scaleY (zero layout reflow)
+    const motionScale = state.reducedMotion ? 0.25 : 1.0;
     for (let i = 0; i < BAR_COUNT; i++) {
       const v = state.spectrum[i] * motionScale;
-      const heightPx = 4 + v * 30;
+      const scaleY = (4 + v * 30) / 34;
       const opacity = state.isRecording ? 0.28 + Math.min(0.72, v * 0.88) : 0.22;
-      waveBars[i].style.height = `${heightPx.toFixed(1)}px`;
+      waveBars[i].style.transform = `scaleY(${scaleY.toFixed(3)})`;
       waveBars[i].style.opacity = opacity.toFixed(2);
     }
 
@@ -822,12 +842,15 @@
   }
 
   // =========================================================================
-  // Pointer Interaction & Floating Cursor Indicator
+  // Pointer Interaction & Smoothly Damped Floating Cursor Indicator
   // =========================================================================
+  let viewportWidth = Math.max(1, window.innerWidth);
+  let viewportHeight = Math.max(1, window.innerHeight);
+
   if (!coarsePointerMql.matches) {
     window.addEventListener('pointermove', (e) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+      const nx = (e.clientX / viewportWidth) * 2 - 1;
+      const ny = -(e.clientY / viewportHeight) * 2 + 1;
       state.pointerX = nx;
       state.pointerY = ny;
 
@@ -836,13 +859,25 @@
       const showHint = !overInteractive && distFromCenter < 0.72;
 
       state.pointerInStage = !overInteractive;
-      cursorIndicator.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -190%)`;
+      state.cursorTargetX = e.clientX;
+      state.cursorTargetY = e.clientY;
+
+      // Snap immediately on first reveal so the pill never streaks across from an old edge
+      if (!state.cursorInitialized || (!state.cursorVisible && showHint)) {
+        state.cursorX = e.clientX;
+        state.cursorY = e.clientY;
+        state.cursorInitialized = true;
+        cursorIndicator.style.transform = `translate3d(${state.cursorX.toFixed(1)}px, ${state.cursorY.toFixed(1)}px, 0) translate(-50%, -190%)`;
+      }
+
+      state.cursorVisible = showHint;
       cursorIndicator.style.opacity = showHint ? '1' : '0';
     });
 
     window.addEventListener('pointerleave', () => {
       state.pointerX = 0;
       state.pointerY = 0;
+      state.cursorVisible = false;
       cursorIndicator.style.opacity = '0';
     });
   }
@@ -1004,6 +1039,7 @@
     uniform float uLayerOpacity;
     uniform float uHaloFactor;
     uniform float uPeachWeight;
+    uniform float uGrainAnim;
 
     varying float vDisp;
     varying float vRadialNorm;
@@ -1082,7 +1118,7 @@
       petalCol = mix(petalCol, warmTone, peachAmount);
 
       // Fine risograph / velvety stipple grain texture across the aura surface
-      float grain = hash12(gl_FragCoord.xy + fract(uTime * 0.07) * 29.0) - 0.5;
+      float grain = hash12(gl_FragCoord.xy + fract(uTime * 0.07) * 29.0 * uGrainAnim) - 0.5;
       float grainStrength = mix(0.056, 0.044, uDarkMode);
       petalCol += grain * grainStrength;
 
@@ -1211,7 +1247,8 @@
           uLayerOpacity: { value: spec.opacity },
           uHaloFactor: { value: spec.haloFactor },
           uPeachWeight: { value: spec.peachWeight },
-          uMotionScale: { value: state.reducedMotion ? 0.25 : 1.0 },
+          uMotionScale: { value: state.reducedMotion ? 0.1 : 1.0 },
+          uGrainAnim: { value: state.reducedMotion ? 0.0 : 1.0 },
         },
       });
 
@@ -1231,37 +1268,79 @@
     return true;
   }
 
+  let cachedBaseScale = 1.0;
+
+  function computeBaseScale(aspect) {
+    return aspect < 1.0 ? Math.max(0.62, aspect * 0.92) : aspect < 1.35 ? 0.9 : 1.0;
+  }
+
   function updateViewportScale() {
+    viewportWidth = Math.max(1, window.innerWidth);
+    viewportHeight = Math.max(1, window.innerHeight);
+    const aspect = viewportWidth / viewportHeight;
+    cachedBaseScale = computeBaseScale(aspect);
+
     if (!camera || !flowerGroup) return;
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
 
     // Keep the aura framed with serene whitespace across desktop & mobile
-    const scale = aspect < 1.0 ? Math.max(0.62, aspect * 0.92) : aspect < 1.35 ? 0.9 : 1.0;
-    flowerGroup.scale.setScalar(scale);
+    flowerGroup.scale.setScalar(cachedBaseScale);
   }
 
   function handleResize() {
-    if (!renderer) return;
+    viewportWidth = Math.max(1, window.innerWidth);
+    viewportHeight = Math.max(1, window.innerHeight);
+    if (!renderer) {
+      cachedBaseScale = computeBaseScale(viewportWidth / viewportHeight);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(viewportWidth, viewportHeight);
     updateViewportScale();
   }
 
   // =========================================================================
-  // Main Animation Loop
+  // Main Animation Loop (pauses cleanly when tab is hidden)
   // =========================================================================
   let lastFrameTime = performance.now();
   let shaderClock = 12.4;
+  let rafId = null;
+
+  function startLoop() {
+    if (rafId !== null || document.hidden) return;
+    const now = performance.now();
+    lastFrameTime = now;
+    if (!state.micActive) {
+      state.lastTimerTick = now;
+    }
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  });
 
   function animate(nowMs) {
-    requestAnimationFrame(animate);
+    rafId = null;
+    if (document.hidden) return;
+    rafId = requestAnimationFrame(animate);
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameTime) / 1000));
     lastFrameTime = nowMs;
 
-    const motionFactor = state.reducedMotion ? 0.22 : 1.0;
+    const motionFactor = state.reducedMotion ? 0.1 : 1.0;
     const speedFactor = state.isRecording ? 1.0 : 0.24;
     shaderClock += dt * speedFactor * motionFactor;
 
@@ -1276,28 +1355,45 @@
       updatePausedDecay(dt);
     }
 
-    // 2. Smooth dark-mode uniform crossfade
-    state.darkCurrent += (state.darkTarget - state.darkCurrent) * Math.min(1, dt * 5.2);
+    // 2. Smooth dark-mode uniform crossfade (dt-normalized)
+    const darkLambda = state.reducedMotion ? 14 : 5.2;
+    state.darkCurrent += (state.darkTarget - state.darkCurrent) * (1 - Math.exp(-darkLambda * dt));
 
-    // 3. Smooth pointer tilt
-    state.smoothPointerX += (state.pointerX - state.smoothPointerX) * Math.min(1, dt * 4.0);
-    state.smoothPointerY += (state.pointerY - state.smoothPointerY) * Math.min(1, dt * 4.0);
+    // 3. Smooth pointer tilt & floating cursor indicator damping (dt-normalized for 60Hz/120Hz)
+    const tiltLerp = 1 - Math.exp(-4.2 * dt);
+    state.smoothPointerX += (state.pointerX - state.smoothPointerX) * tiltLerp;
+    state.smoothPointerY += (state.pointerY - state.smoothPointerY) * tiltLerp;
+
+    if (state.cursorInitialized && !coarsePointerMql.matches) {
+      const dx = state.cursorTargetX - state.cursorX;
+      const dy = state.cursorTargetY - state.cursorY;
+      if (state.reducedMotion) {
+        if (dx !== 0 || dy !== 0) {
+          state.cursorX = state.cursorTargetX;
+          state.cursorY = state.cursorTargetY;
+          cursorIndicator.style.transform = `translate3d(${state.cursorX.toFixed(1)}px, ${state.cursorY.toFixed(1)}px, 0) translate(-50%, -190%)`;
+        }
+      } else if (state.cursorVisible || Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+        const cursorLerp = 1 - Math.exp(-16 * dt);
+        state.cursorX += dx * cursorLerp;
+        state.cursorY += dy * cursorLerp;
+        cursorIndicator.style.transform = `translate3d(${state.cursorX.toFixed(1)}px, ${state.cursorY.toFixed(1)}px, 0) translate(-50%, -190%)`;
+      }
+    }
 
     // 4. Update HUD
     updateHudDOM(nowMs, dt);
 
-    // 5. Render Three.js Aura
+    // 5. Render Three.js Aura (reusing cachedBaseScale to avoid aspect jump)
     if (renderer && flowerGroup) {
-      const tiltGain = state.reducedMotion ? 0.06 : 0.28;
+      const tiltGain = state.reducedMotion ? 0.04 : 0.28;
       flowerGroup.rotation.y = state.smoothPointerX * tiltGain;
       flowerGroup.rotation.x = -state.smoothPointerY * tiltGain;
 
-      const breathScale = 1.0 + state.audioEnergy * (state.reducedMotion ? 0.025 : 0.085);
-      const baseScale = window.innerWidth / Math.max(1, window.innerHeight) < 1.0
-        ? Math.max(0.62, (window.innerWidth / window.innerHeight) * 0.92)
-        : 1.0;
-      flowerGroup.scale.setScalar(baseScale * breathScale);
+      const breathScale = 1.0 + state.audioEnergy * (state.reducedMotion ? 0.015 : 0.085);
+      flowerGroup.scale.setScalar(cachedBaseScale * breathScale);
 
+      const grainAnim = state.reducedMotion ? 0.0 : 1.0;
       for (let i = 0; i < layerMaterials.length; i++) {
         const mat = layerMaterials[i];
         mat.uniforms.uTime.value = shaderClock;
@@ -1307,6 +1403,7 @@
         mat.uniforms.uBass.value = state.bassEnergy;
         mat.uniforms.uTransient.value = state.transientEnergy;
         mat.uniforms.uMotionScale.value = motionFactor;
+        mat.uniforms.uGrainAnim.value = grainAnim;
 
         layerMeshes[i].rotation.y += layerMeshes[i].userData.rotSpeedY * dt * speedFactor * motionFactor;
         layerMeshes[i].rotation.z += layerMeshes[i].userData.rotSpeedZ * dt * speedFactor * motionFactor;
@@ -1318,6 +1415,8 @@
 
   // Initialize & Start
   updateSourceUI();
-  initWebGL();
-  requestAnimationFrame(animate);
+  if (!initWebGL()) {
+    window.addEventListener('resize', handleResize);
+  }
+  startLoop();
 })();

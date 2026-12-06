@@ -43,11 +43,19 @@
         var b1 = document.getElementById('fb-3d');
         var b2 = document.getElementById('fb-v6');
         function pick(src, activeBtn, idleBtn) {
-          img.style.opacity = '0.35';
-          img.src = src;
-          img.onload = function () { img.style.opacity = '1'; };
           activeBtn.style.background = '#1a1a18'; activeBtn.style.color = '#fff'; activeBtn.style.borderColor = '#1a1a18';
           idleBtn.style.background = 'rgba(255,255,255,0.7)'; idleBtn.style.color = '#1a1a18'; idleBtn.style.borderColor = 'rgba(26,26,24,0.3)';
+          if (img.getAttribute('src') === src) {
+            img.style.opacity = '1';
+            return;
+          }
+          img.onload = function () { img.style.opacity = '1'; };
+          img.onerror = function () { img.style.opacity = '1'; };
+          img.style.opacity = '0.35';
+          img.setAttribute('src', src);
+          if (img.complete && img.naturalWidth > 0) {
+            img.style.opacity = '1';
+          }
         }
         b1.addEventListener('click', function () { pick('../../marquee/lab-02-a.webp', b1, b2); });
         b2.addEventListener('click', function () { pick('../../marquee/lab-02-b.webp', b2, b1); });
