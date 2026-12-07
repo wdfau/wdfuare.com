@@ -152,7 +152,9 @@
     const ui = currentUI();
     activeCrop = ui.settingsOpen || (ui.modal && !ui.modal.inPanel) ? cropRegions.window : cropRegions.corner;
     const scale = $('#macbook').clientWidth / activeCrop.w;
-    $('#desktop').style.transform = `scale(${scale}) translate(${-activeCrop.x}px, ${-activeCrop.y}px)`;
+    const desktop = $('#desktop');
+    desktop.style.transform = `scale(${scale}) translate(${-activeCrop.x}px, ${-activeCrop.y}px)`;
+    desktop.style.setProperty('--cam-inv-scale', scale > 0 ? (1 / scale).toFixed(4) : '1');
   }
 
   let lastPanelKey = ''; let lastSettingsOpen = false; let lastModalKey = '';
@@ -476,7 +478,7 @@
   const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   function setCursor(x, y) {
     cursor.x = x; cursor.y = y;
-    $('#demo-cursor').style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    $('#demo-cursor').style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
   }
   // Where a control sits on the 1512 × 982 screen, whatever the camera is doing.
   function pointOf(selector, fx = .5, fy = .5) {
@@ -845,7 +847,7 @@
     if (!tag || !desktop || !window.matchMedia('(pointer: fine)').matches) return;
     tag.hidden = false;
     desktop.addEventListener('pointermove', event => {
-      tag.style.transform = `translate3d(${event.clientX + 14}px, ${event.clientY + 20}px, 0)`;
+      tag.style.transform = `translate3d(${event.clientX + 14}px, ${event.clientY + 18}px, 0)`;
       tag.classList.add('is-visible');
     }, { passive: true });
     desktop.addEventListener('pointerleave', () => { tag.classList.remove('is-visible'); });

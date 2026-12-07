@@ -216,8 +216,8 @@ img { display: block; }
 .import-success { text-align: center; padding-block: 24px; font-size: 15px; }
 .import-success > span { display: block; color: var(--green); font-size: 40px; margin-bottom: 10px; }
 
-.demo-cursor { position: absolute; z-index: 20; left: 0; top: 0; will-change: transform; margin: -2px 0 0 -3px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
-.demo-cursor > span { position: absolute; width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(0,122,255,.7); top: -13px; left: -13px; opacity: 0; }
+.demo-cursor { position: absolute; z-index: 20; left: 0; top: 0; transform-origin: 0 0; scale: var(--cam-inv-scale, 1); transition: scale .7s var(--ease-apple); will-change: translate, scale; margin: 0; pointer-events: none; }
+.demo-cursor > span { position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(0,122,255,.7); top: -17px; left: -17px; opacity: 0; }
 .app-toast { z-index: 21; position: absolute; top: 296px; right: 40px; transform: translateY(10px); opacity: 0; pointer-events: none; border-radius: 12px; background: rgba(255,255,255,.95); padding: 11px 18px; font-size: 13px; box-shadow: 0 0 0 .5px rgba(0,0,0,.15), 0 10px 30px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; white-space: nowrap; }
 .app-toast.is-visible { opacity: 1; transform: translateY(0); }
 
@@ -468,9 +468,11 @@ summary::-webkit-details-marker { display: none; }
   .demo-cursor, .story-scroll-hint { display: none; }
 }
 
-/* ---------- 演示里分清两个鼠标：Demo 是自动演示，You 是你自己 ---------- */
-.cursor-tag { position: absolute; left: 17px; top: 21px; padding: 2px 7px; border-radius: 3px 9px 9px 9px; background: #0a84ff; color: #fff; font-size: 11px; font-weight: 600; line-height: 15px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
-.you-tag { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; padding: 3px 9px; border-radius: 4px 11px 11px 11px; background: #1d1d1f; color: #fff; font-size: 12px; font-weight: 600; line-height: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.25); opacity: 0; visibility: hidden; transition: opacity .14s ease, visibility 0s linear .14s; will-change: transform, opacity; }
+/* ---------- 演示里分清两个鼠标：Demo 是自动演示，You 是你自己（共享统一 1:1 屏幕像素尺寸） ---------- */
+.cursor-tag,
+.you-tag { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 9px; border-radius: 4px 11px 11px 11px; color: #fff; font-family: var(--font-display, var(--font)); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; box-sizing: border-box; box-shadow: 0 2px 8px rgba(0,0,0,.22); pointer-events: none; }
+.cursor-tag { position: absolute; left: 14px; top: 18px; background: #0a84ff; }
+.you-tag { position: fixed; left: 0; top: 0; z-index: 60; background: #1d1d1f; opacity: 0; visibility: hidden; transition: opacity .14s ease, visibility 0s linear .14s; will-change: transform, opacity; }
 .you-tag.is-visible { opacity: 1; visibility: visible; transition: opacity .14s ease, visibility 0s; }
 
 /* ---------- 全页彩色点阵 ---------- */
@@ -536,9 +538,9 @@ main, .site-footer { position: relative; z-index: 1; }
 .quiet-section h2 > span[lang="en"], .setup-copy h2 > span[lang="en"] { display: block; margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; color: var(--ink); }
 
 /* ---------- 演示：一口气完成的操作、鼠标按下、悬停反馈 ---------- */
-.demo-cursor svg { transform-origin: 3px 2px; transition: transform .1s ease-out; }
+.demo-cursor svg { display: block; margin: -1.5px 0 0 -1.8px; transform-origin: 2px 1.5px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.32)); transition: transform .1s ease-out; }
 .demo-cursor.is-pressing svg { transform: scale(.86); }
-.demo-cursor > i.click-ring { position: absolute; left: -14px; top: -14px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(0,122,255,.75); pointer-events: none; animation: click-ring .5s cubic-bezier(.2,.8,.2,1) forwards; }
+.demo-cursor > i.click-ring { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(0,122,255,.75); pointer-events: none; animation: click-ring .5s cubic-bezier(.2,.8,.2,1) forwards; }
 @keyframes click-ring { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.15); } }
 #desktop .is-demo-pressed { transform: scale(.96); filter: brightness(.94); transition: transform .1s ease-out, filter .1s ease-out; }
 .provider-tile.is-demo-hover, .account-card.is-switchable.is-demo-hover { background: rgba(0,0,0,.04); }
