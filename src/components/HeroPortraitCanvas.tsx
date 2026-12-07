@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { HERO_PORTRAIT } from '../data/portfolio'
 import { FINE_MOTION_QUERY, stepSpring } from '../utils/motion'
 
-const DEPTH_MAP_SRC = './images/portrait-depth.png'
-const SCLERA_MAP_SRC = './images/portrait-sclera.png'
-const RIG_MAP_SRC = './images/portrait-rig.png'
-const EYELID_MAP_SRC = './images/portrait-eyelid.png'
+const DEPTH_MAP_SRC = './images/portrait-depth.png?v=5'
+const SCLERA_MAP_SRC = './images/portrait-sclera.png?v=3'
+const RIG_MAP_SRC = './images/portrait-rig.png?v=5'
+const EYELID_MAP_SRC = './images/portrait-eyelid.png?v=4'
 const UV_PAD = 1.14 // 7% margin on each side so shifted hair/chin never clip at canvas edges
 
 const VERTEX_SHADER = `
@@ -76,11 +76,12 @@ vec3 renderEyeAndLids(
   vec2 restCenter,
   float rad,
   float pupilRatio,
-  vec2 catchOff,
-  vec3 irisLowCol,
-  vec3 irisMidCol,
+  vec2 catchRestPx,
+  vec2 catchRadPx,
+  vec3 darkBaseCol,
+  vec3 shadowBrownCol,
+  vec3 causticBrownCol,
   vec2 gazeShiftPx,
-  float gazeUp,
   float gazeDown,
   float blinkAmt,
   float eyeActive
@@ -95,194 +96,212 @@ vec3 renderEyeAndLids(
     return baseColor;
   }
 
-  float cUp = clamp(blinkAmt + gazeDown * 0.24 - gazeUp * 0.04, 0.0, 1.0);
+  // Only start subtle curved upper-lid follow when glancing clearly downward (> 0.35) or blinking,
+  // preserving June's exact wide arched Pixar eye shape and sparkling catchlights in all 4 corners!
+  float downDroop = smoothstep(0.35, 1.0, gazeDown) * 0.10;
+  float cUp = clamp(blinkAmt + downDroop * (1.0 - blinkAmt), 0.0, 1.0);
   float cLow = clamp(blinkAmt, 0.0, 1.0);
 
-  float uWing = clamp(uRaw, -1.04, 1.04);
+  float uWing = clamp(uRaw, -1.06, 1.06);
   float centerBell = clamp(1.0 - uRaw * uRaw, 0.0, 1.0);
   float ytWing = evalQuad(pTop, uWing);
   float ybWing = evalQuad(pBot, uWing);
 
-  // Subtle vertical balance on viewer's left eye (whose open peak sits ~3.1px higher) for symmetrical droop/blink
-  if (isLeft) {
-    ytWing += 3.2 * centerBell * smoothstep(0.02, 0.22, cUp);
-  }
-
-  // Real anatomy: upper lid drops ~81%, lower lid rises ~19% to meet along a graceful relaxed almond curve
-  float meetFrac = 0.78 + 0.055 * centerBell;
+  // Harmonized symmetrical closed-eye seal sitting cleanly at the natural lower lid margin
+  float meetFrac = isLeft ? (0.78 + 0.15 * centerBell) : (0.75 + 0.14 * centerBell);
   float yMeet = mix(ytWing, ybWing, meetFrac);
-  float outerTail = 1.0 - smoothstep(-1.16, -0.78, uOutIn);
-  float yUp = mix(ytWing, yMeet, cUp) - 1.4 * outerTail * (0.35 + 0.65 * blinkAmt);
-  float yLow = mix(ybWing, yMeet, cLow);
+
+  // 3D spherical eyeball arch hold: preserves a graceful convex arch over the corneal dome
+  // during downward gaze and mid-blink (never flattening into a straight bar or inverting early),
+  // then smoothly relaxes into the sealed closed-eye curve near full closure.
+  float archHold = sin(cUp * 3.14159265) * (1.0 - smoothstep(0.68, 1.0, cUp));
+  float archLift = (isLeft ? 5.8 : 7.6) * archHold * centerBell;
+  float outerTail = 1.0 - smoothstep(-1.14, -0.76, uOutIn);
+  float yUp = min(mix(ytWing, yMeet, cUp) - archLift - 1.1 * outerTail * (0.35 + 0.65 * blinkAmt), yMeet);
+  float yLow = mix(ybWing + 3.0, yMeet, cLow);
 
   vec3 col = baseColor;
 
-  // A. Procedural Pixar eyeball + iris inside exact anti-aliased aperture
+  // A. Physically faithful Pixar concave-caustic iris + 3D spherical eyeball foreshortening
   float eyeAp = scleraTex.a;
   if (eyeAp > 0.004 && eyeActive > 0.001) {
     vec2 ic = restCenter + gazeShiftPx;
-    vec2 d = px - ic;
+
+    // Keep the Pixar iris a true crisp round human circle (subtle 2.5% real-eye cos(13deg) perspective,
+    // never squished into a narrow vertical egg at the corners!)
+    float turnFrac = clamp(abs(gazeShiftPx.x) / 19.5, 0.0, 1.0);
+    float squashX = 1.0 / (1.0 - 0.025 * turnFrac);
+    float squashY = 1.0 / (1.0 - 0.015 * abs(uGaze.y));
+    vec2 d = vec2((px.x - ic.x) * squashX, (px.y - ic.y) * squashY);
     float rn = length(d) / rad;
+    vec2 dn = d / rad;
 
-    // Vertical gradient matched to portrait.webp warm caramel-amber lower iris & deep espresso top
-    float tVert = clamp((d.y / rad) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 irisCol = mix(irisMidCol, irisLowCol, smoothstep(0.08, 0.92, tVert));
+    // Concave corneal caustic matched 1:1 to portrait.webp: studio key light from upper-right (1:30)
+    // refracts into a rich deep chestnut crescent on the lower-left (7:30), while upper-right stays
+    // in velvety dark espresso shadow (~3.5x darker, merging soulfully with the pupil).
+    float causticDot = dn.x * (-0.54) + dn.y * 0.84;
+    float causticMask =
+      smoothstep(-0.18, 0.62, causticDot) *
+      smoothstep(0.38, 0.66, rn) *
+      (1.0 - smoothstep(0.83, 0.96, rn));
+    float shadowBand = smoothstep(-0.35, 0.45, dn.y) * (1.0 - smoothstep(0.84, 0.96, rn));
 
-    // Subtle warm subsurface amber ring near lower half of iris
-    float ringBand = exp(-sq((rn - 0.72) / 0.13));
-    irisCol += vec3(0.095, 0.052, 0.018) * smoothstep(0.28, 0.88, tVert) * ringBand;
+    vec3 irisCol = mix(darkBaseCol, shadowBrownCol, shadowBand * 0.72);
+    irisCol = mix(irisCol, causticBrownCol, causticMask);
 
-    // Subtle radial iris fibers for close-up realism
-    float ang = atan(d.y, d.x + 0.0001);
-    float fibers = 0.94 + 0.06 * sin(ang * 18.0 + sin(ang * 7.0) * 1.4);
-    irisCol *= mix(1.0, fibers, smoothstep(0.50, 0.78, rn) * (1.0 - smoothstep(0.80, 0.94, rn)));
+    // Crisp dark velvety limbal outer ring
+    float limbal = smoothstep(0.82, 0.94, rn);
+    irisCol *= (1.0 - 0.86 * limbal);
 
-    // Dark crisp charcoal limbal outer ring
-    float limbal = smoothstep(0.81, 0.95, rn);
-    irisCol *= (1.0 - 0.80 * limbal);
+    // Deep soulful cool-black Cycles pupil core (offset gently up-right matching real corneal depth)
+    float pDist = length(d - vec2(0.8, -1.2)) / rad;
+    float pupilMask = 1.0 - smoothstep(pupilRatio - 0.045, pupilRatio + 0.045, pDist);
+    irisCol = mix(irisCol, vec3(0.012, 0.013, 0.024), pupilMask);
 
-    // Deep velvety black pupil core
-    float pupilMask = 1.0 - smoothstep(pupilRatio - 0.05, pupilRatio + 0.04, rn);
-    irisCol = mix(irisCol, vec3(0.016, 0.011, 0.010), pupilMask);
+    float irisAlpha = 1.0 - smoothstep(0.955, 1.025, rn);
 
-    // Wet curved-cornea white specular catchlight (glides slightly ahead of iris!)
-    vec2 clPos = ic + (catchOff + vec2(uGaze.x * 0.085, uGaze.y * 0.055)) * rad;
-    vec2 clDelta = (px - clPos) / vec2(5.9, 4.4);
-    float clMask = 1.0 - smoothstep(0.68, 1.04, length(clDelta));
-    irisCol = mix(irisCol, vec3(0.98, 0.985, 1.0), clMask);
-
-    // Tiny crisp opposite secondary bounce reflection in lower-left iris
-    vec2 cl2Pos = ic + vec2(-0.32 + uGaze.x * 0.05, 0.42 + uGaze.y * 0.04) * rad;
-    float cl2Mask = (1.0 - smoothstep(1.2, 2.5, length(px - cl2Pos))) * 0.18;
-    irisCol += vec3(0.82, 0.90, 1.0) * cl2Mask;
-
-    float irisAlpha = 1.0 - smoothstep(0.95, 1.03, rn);
-
-    // Real pixel-distance ambient occlusion cast onto eyeball & sclera directly below the moving lash
+    // 3D spherical eyeball AO (clean bright open sclera, deepening naturally as upper lid closes)
     float distBelowUp = px.y - yUp;
-    float irisAO = mix(0.34, 1.0, smoothstep(0.0, 12.5, distBelowUp));
-    float scleraAO = mix(0.58, 1.0, smoothstep(0.0, 10.0, distBelowUp));
-    float lowAO = mix(0.84, 1.0, smoothstep(0.0, 4.5, yLow - px.y));
+    float irisAO = mix(0.28, 1.0, smoothstep(0.0, 10.5, distBelowUp));
+    float sclTopMin = mix(0.82, 0.50, smoothstep(0.0, 0.45, cUp));
+    float scleraAO = mix(sclTopMin, 1.0, smoothstep(0.0, 8.0, distBelowUp));
+    float sclCornerAO = 1.0 - 0.11 * smoothstep(0.60, 1.04, abs(uRaw));
+    float lowAO = mix(0.88, 1.0, smoothstep(0.0, 4.0, ybWing - px.y));
 
-    vec3 eyeball = mix(scleraTex.rgb * scleraAO * lowAO, irisCol * irisAO * lowAO, irisAlpha);
+    vec3 sclCol = scleraTex.rgb * (scleraAO * sclCornerAO * lowAO);
+    // Preserve subtle cool wet specular highlight tucked inside viewer's left outer corner
+    if (isLeft) {
+      float outerWet = exp(-sq((px.x - 218.0) / 4.2) - sq((px.y - 532.0) / 5.5)) * (1.0 - irisAlpha);
+      sclCol = clamp(sclCol + vec3(0.22, 0.26, 0.32) * outerWet, 0.0, 1.0);
+    }
+    // Delicate wet limbal contact shadow around iris edge
+    float rimZone = step(0.97, rn);
+    sclCol *= (1.0 - 0.11 * exp(-sq((rn - 1.04) / 0.09)) * rimZone);
+
+    // Studio softbox corneal catchlight composited AFTER diffuse iris AO so the outer wet
+    // cornea stays pure glossy porcelain white. Overhead softbox reflects slightly lower
+    // relative to the iris when tilting eyeballs UP (0.55), keeping eyes sparkling in all 4 corners!
+    float clFollowY = gazeShiftPx.y < 0.0 ? 0.55 : 0.90;
+    vec2 clPos = restCenter + catchRestPx + vec2(gazeShiftPx.x * 0.92, gazeShiftPx.y * clFollowY);
+    vec2 clDelta = (px - clPos) / catchRadPx;
+    float clLidGate = smoothstep(0.6, 3.4, distBelowUp);
+    float clMask =
+      (1.0 - smoothstep(0.66, 1.00, length(clDelta))) *
+      (1.0 - smoothstep(0.84, 0.96, rn)) *
+      clLidGate;
+
+    vec3 irisLit = mix(irisCol * (irisAO * lowAO), vec3(0.995, 0.997, 1.0), clMask);
+    vec3 eyeball = mix(sclCol, irisLit, irisAlpha);
     col = mix(col, eyeball, eyeAp * eyeActive);
   }
 
   // B. Seamless 3D spherical-dome upper eyelid, rising lower lid, & single moving tapered lash
-  // Completely erases the static open upper lash bar whenever drooping or blinking (zero double-lash!)
   float lidCover = eyelidTex.a;
-  if (lidCover <= 0.004 || (cUp <= 0.008 && cLow <= 0.008)) {
+  if (lidCover <= 0.004 || (cUp <= 0.003 && cLow <= 0.003)) {
     return col;
   }
 
-  float eraseAmt = smoothstep(0.012, 0.095, cUp);
+  // Immediate crisp lash handoff (100% static lash erased by ~1px drop -> ZERO double-lash flicker!)
+  float eraseAmt = smoothstep(0.002, 0.025, cUp);
 
   // Subtle downward physical skin-stretch as the upper eyelid glides across the globe
-  float stretchY = cUp * 4.2 * centerBell * smoothstep(ytWing - 15.0, max(yUp, ytWing - 14.0), px.y);
+  float stretchY = cUp * 3.6 * centerBell * smoothstep(ytWing - 14.0, max(yUp, ytWing - 13.0), px.y);
   vec2 stretchUv = clamp(vec2(eyeRoiUv.x, eyeRoiUv.y + stretchY / ROI_PX_SIZE.y), 0.002, 0.998);
   vec3 skinBase = texture2D(uEyelid, stretchUv).rgb;
 
-  // 3D spherical eyeball-dome shading (corneal bulge glides subtly with horizontal gaze!)
-  float domeTop = ytWing - 15.0;
-  float domeSpan = max(yUp - domeTop, 8.0);
+  // 3D spherical eyeball-dome shading (corneal bulge glides subtly with horizontal gaze)
+  float domeTop = ytWing - 14.0;
+  float domeSpan = max(yUp - domeTop, 10.0);
   float syDome = clamp(((px.y - domeTop) / domeSpan) * 2.0 - 1.0, -1.2, 1.2);
-  float sxDome = clamp(uRaw - uGaze.x * 0.22, -1.25, 1.25);
+  float sxDome = clamp(uRaw - uGaze.x * 0.20, -1.25, 1.25);
 
-  float nx = sxDome * 0.58;
-  float ny = syDome * 0.68;
-  float nz = sqrt(max(0.22, 1.0 - 0.32 * (nx * nx + ny * ny)));
+  float nx = sxDome * 0.54;
+  float ny = syDome * 0.62;
+  float nz = sqrt(max(0.24, 1.0 - 0.30 * (nx * nx + ny * ny)));
   vec3 nLid = normalize(vec3(nx, ny, nz));
-  vec3 lLid = normalize(vec3(0.26 + uLook.x * 0.28, -0.42 - uLook.y * 0.22, 0.868));
+  vec3 lLid = normalize(vec3(0.28 + uLook.x * 0.24, -0.40 - uLook.y * 0.18, 0.872));
   float ndotl = max(dot(nLid, lLid), 0.0);
 
-  float domeAmt = smoothstep(0.06, 0.58, cUp) * clamp(centerBell * 1.35, 0.0, 1.0);
-  float domeShade = 1.0 + domeAmt * ((ndotl - 0.72) * 0.50);
-  float cornerAO = 1.0 - domeAmt * 0.13 * smoothstep(0.55, 1.05, abs(uRaw));
+  float domeAmt = smoothstep(0.08, 0.62, cUp) * clamp(centerBell * 1.25, 0.0, 1.0);
+  float domeShade = 1.0 + domeAmt * ((ndotl - 0.76) * 0.36);
+  float cornerAO = 1.0 - domeAmt * 0.11 * smoothstep(0.55, 1.05, abs(uRaw));
 
   // Soft satin Cycles skin specular over corneal bulge
   vec3 hLid = normalize(lLid + vec3(0.0, 0.0, 1.0));
-  float domeSpec = pow(max(dot(nLid, hLid), 0.0), 15.0) * 0.068 * domeAmt;
+  float domeSpec = pow(max(dot(nLid, hLid), 0.0), 14.0) * 0.055 * domeAmt;
 
-  // Restrained warm peach-amber subsurface scattering (SSS) through thin stretched eyelid skin
-  float sssBand = exp(-sq((syDome - 0.38) / 0.48)) * centerBell * domeAmt;
-  vec3 sssCol = isLeft ? vec3(0.048, 0.015, 0.007) : vec3(0.054, 0.017, 0.008);
+  // Delicate warm peach-amber subsurface scattering (SSS) through thin stretched eyelid skin
+  float sssBand = exp(-sq((syDome - 0.35) / 0.52)) * centerBell * domeAmt;
+  vec3 sssCol = isLeft ? vec3(0.042, 0.013, 0.006) : vec3(0.048, 0.015, 0.007);
 
-  // Delicate natural double-eyelid crease fold (warm muted terracotta-umber, never harsh black!)
-  float yCrease = ytWing - 6.6 + cUp * 4.4 + 2.6 * (uRaw * uRaw);
+  // Ultra-subtle high orbital contour matching June's smooth stylized 3D skin (no artificial mid-lid line)
+  float yCrease = ytWing - 7.5 + cUp * 3.0 + 3.2 * (uRaw * uRaw);
   float dCrease = px.y - yCrease;
-  float creaseFadeX = pow(clamp(1.0 - sq(uRaw / 0.94), 0.0, 1.0), 1.45);
-  float creaseStrength = smoothstep(0.10, 0.45, cUp) * (1.0 - 0.28 * blinkAmt) * creaseFadeX;
-  float creaseAboveLash = smoothstep(5.5, 11.5, yUp - px.y);
-  float creaseGroove = exp(-sq(dCrease / 2.3)) * creaseStrength * creaseAboveLash;
-  float creaseRidge = exp(-sq((dCrease + 3.1) / 2.6)) * creaseStrength * creaseAboveLash * 0.034;
+  float creaseFadeX = pow(clamp(1.0 - sq(uRaw / 0.90), 0.0, 1.0), 1.6);
+  float creaseStrength = smoothstep(0.20, 0.65, cUp) * creaseFadeX * smoothstep(6.0, 13.0, yUp - px.y);
+  float creaseGroove = exp(-sq(dCrease / 3.0)) * creaseStrength;
 
-  // Subtle physical eyelid-thickness rim highlight tucked just above the lash root
-  float lipHi = exp(-sq((yUp - px.y - 5.8) / 1.9)) * (0.040 * smoothstep(0.12, 0.52, cUp) * centerBell);
+  // Subtle eyelid-margin thickness highlight tucked just above the lash root
+  float lipHi = exp(-sq((yUp - px.y - 6.2) / 2.2)) * (0.032 * smoothstep(0.14, 0.55, cUp) * centerBell);
 
   // Continuous cool lavender-blue glass lens sheen across outer third of lens
-  float lensU = 1.0 - smoothstep(-1.08, -0.22, uOutIn);
-  vec3 lensTint = isLeft ? vec3(0.036, 0.046, 0.076) : vec3(0.024, 0.030, 0.050);
-  vec3 lensGlaze = lensTint * (lensU * domeAmt * 0.52);
+  float lensU = 1.0 - smoothstep(-1.08, -0.25, uOutIn);
+  vec3 lensTint = isLeft ? vec3(0.032, 0.042, 0.070) : vec3(0.018, 0.024, 0.042);
+  vec3 lensGlaze = lensTint * (lensU * domeAmt * 0.45);
 
   vec3 upperSkin = skinBase * (domeShade * cornerAO);
-  upperSkin = mix(upperSkin, upperSkin * vec3(0.75, 0.65, 0.60), creaseGroove * 0.60);
+  upperSkin = mix(upperSkin, upperSkin * vec3(0.78, 0.68, 0.64), creaseGroove * 0.16);
   upperSkin += sssCol * sssBand;
-  upperSkin += vec3(1.0, 0.94, 0.90) * (domeSpec + creaseRidge + lipHi);
+  upperSkin += vec3(1.0, 0.94, 0.90) * (domeSpec + lipHi);
   upperSkin += lensGlaze;
   upperSkin = clamp(upperSkin, 0.0, 1.0);
 
-  // Seamless upper lid overlay (covers aperture + erases static old upper lash & winged tip)
+  // Seamless upper lid overlay (covers aperture + erases static open upper lash & winged tip 100%)
   float aboveUpEdge = 1.0 - smoothstep(yUp - 0.9, yUp + 0.8, px.y);
-  float wingErase = (1.0 - smoothstep(-1.16, -0.96, uOutIn)) * (1.0 - smoothstep(ybWing + 3.0, ybWing + 6.0, px.y));
+  float wingErase = (1.0 - smoothstep(-1.38, -0.92, uOutIn)) * (1.0 - smoothstep(ybWing + 2.5, ybWing + 7.5, px.y));
   float upSkinMask = lidCover * max(aboveUpEdge, wingErase) * eraseAmt;
   col = mix(col, upperSkin, upSkinMask);
 
-  // Subtle rising lower eyelid cushion (warm aegyo-sal catchlight + clean merge at yMeet)
+  // Smooth rising lower eyelid cushion strictly below yLow (never veils open eyeball, erases static
+  // lower rim cleanly as the eye closes so closed eye shows ONE crisp graceful lash curve!)
   if (cLow > 0.01) {
-    float lowFade = smoothstep(0.01, 0.18, cLow);
-    float belowLowEdge = smoothstep(yLow - 0.8, yLow + 0.9, px.y);
-    float lowPillowHi = exp(-sq((px.y - yLow - 5.2) / 3.2)) * centerBell * cLow * 0.042;
+    float lowFade = smoothstep(0.02, 0.22, cLow);
+    float belowLowEdge = smoothstep(yLow - 1.0, yLow + 0.8, px.y);
+    float lowPillowHi = exp(-sq((px.y - yLow - 4.5) / 3.0)) * centerBell * cLow * 0.032;
     vec3 lowSkin = clamp(eyelidTex.rgb + vec3(1.0, 0.93, 0.88) * lowPillowHi, 0.0, 1.0);
-    float insideLowerBand = 1.0 - smoothstep(ybWing - 1.0, ybWing + 8.0, px.y);
-    float lowMask = lidCover * belowLowEdge * lowFade * insideLowerBand;
+    float insideLowerBand = 1.0 - smoothstep(ybWing + 2.5, ybWing + 7.5, px.y);
+    float lowMask = clamp(lidCover * 1.35, 0.0, 1.0) * belowLowEdge * lowFade * insideLowerBand;
     col = mix(col, lowSkin, lowMask);
-
-    float lowRimT = (1.5 + 0.75 * centerBell) * (1.0 - 0.58 * blinkAmt);
-    float lowRimX = smoothstep(-1.02, -0.78, uOutIn) * (1.0 - smoothstep(0.80, 1.02, uOutIn));
-    float lowRimM =
-      smoothstep(yLow - 0.8, yLow + 0.3, px.y) *
-      (1.0 - smoothstep(yLow + lowRimT - 0.5, yLow + lowRimT + 1.1, px.y)) *
-      lowRimX * lidCover * smoothstep(0.02, 0.20, cLow) * 0.68;
-    col = mix(col, vec3(0.095, 0.058, 0.048), lowRimM);
   }
 
-  // Single plush, organically tapered Pixar sculpted dark-espresso upper lash line
-  float taperOuter = smoothstep(-1.16, -0.74, uOutIn);
-  float taperInner = 1.0 - smoothstep(0.76, 1.04, uOutIn);
+  // Single plush obsidian-espresso sculpted upper lash line with calligraphic tapered wings
+  float outerWingReach = -1.20 + 0.10 * blinkAmt;
+  float taperOuter = smoothstep(outerWingReach, -0.80, uOutIn);
+  float taperInner = 1.0 - smoothstep(0.76, 1.03, uOutIn);
   float lashEnv = taperOuter * taperInner;
-  float outerFullness = exp(-sq((uOutIn + 0.30) / 0.62));
-  float baseThick = 1.9 + (3.4 + 1.45 * outerFullness) * pow(max(lashEnv, 0.0001), 0.72);
-  float lashThickPx = baseThick * (1.0 - 0.25 * blinkAmt);
+  float outerFullness = exp(-sq((uOutIn + 0.32) / 0.58));
+  float baseThick = 1.8 + (4.3 + 1.7 * outerFullness) * pow(max(lashEnv, 0.0001), 0.64);
+  float lashThickPx = baseThick * (1.0 - 0.34 * blinkAmt);
 
   float lashCore =
-    smoothstep(yUp - lashThickPx - 0.9, yUp - lashThickPx + 0.8, px.y) *
-    (1.0 - smoothstep(yUp - 0.5, yUp + 1.0, px.y)) *
+    smoothstep(yUp - lashThickPx - 0.7, yUp - lashThickPx + 0.7, px.y) *
+    (1.0 - smoothstep(yUp - 0.5, yUp + 0.9, px.y)) *
     lashEnv;
   float lashRootSoft =
-    smoothstep(yUp - lashThickPx - 2.6, yUp - lashThickPx - 0.1, px.y) *
-    (1.0 - smoothstep(yUp - lashThickPx + 0.6, yUp - lashThickPx + 1.8, px.y)) *
-    lashEnv * 0.38;
+    smoothstep(yUp - lashThickPx - 2.0, yUp - lashThickPx - 0.1, px.y) *
+    (1.0 - smoothstep(yUp - lashThickPx + 0.4, yUp - lashThickPx + 1.4, px.y)) *
+    lashEnv * 0.30;
   float closedShadow =
-    exp(-sq((px.y - yUp - 2.6) / 2.7)) *
-    smoothstep(yUp - 0.4, yUp + 1.2, px.y) *
-    lashEnv * smoothstep(0.62, 1.0, blinkAmt) * 0.32;
+    exp(-sq((px.y - yUp - 2.4) / 2.4)) *
+    smoothstep(yUp - 0.3, yUp + 1.2, px.y) *
+    lashEnv * smoothstep(0.55, 1.0, blinkAmt) * 0.26;
 
   // Strictly lock moving lash inside clear lenses (lidCover already excludes rigid black glasses frame)
-  float lashGate = clamp(lidCover * 2.4, 0.0, 1.0) * eraseAmt;
-  col = mix(col, col * vec3(0.50, 0.38, 0.33), closedShadow * lashGate);
-  col = mix(col, vec3(0.16, 0.092, 0.072), lashRootSoft * lashGate);
-  float lashSheen = exp(-sq((px.y - (yUp - lashThickPx * 0.62)) / 1.1)) * centerBell;
-  vec3 lashCol = vec3(0.026, 0.017, 0.014) + vec3(0.048, 0.030, 0.024) * lashSheen;
+  float lashGate = clamp(lidCover * 2.5, 0.0, 1.0) * eraseAmt;
+  col = mix(col, col * vec3(0.54, 0.40, 0.35), closedShadow * lashGate);
+  col = mix(col, vec3(0.11, 0.064, 0.052), lashRootSoft * lashGate);
+  float lashSheen = exp(-sq((px.y - (yUp - lashThickPx * 0.60)) / 1.0)) * centerBell;
+  vec3 lashCol = vec3(0.015, 0.011, 0.013) + vec3(0.032, 0.022, 0.022) * lashSheen;
   col = mix(col, lashCol, lashCore * lashGate);
 
   return col;
@@ -300,8 +319,10 @@ void main() {
   }
 
   // 1. 18-step ray-marched Parallax Occlusion Mapping (POM) pivoted at mid-face depth (0.50).
+  // Calibrated with planarized frontal eye-socket depth so the head turns richly in 3D while
+  // both eyes, round eyeballs, and glasses frames stay 100% undistorted in all 4 corners!
   const float REF_DEPTH = 0.50;
-  vec2 maxShift = vec2(uLook.x * 0.080, -uLook.y * 0.058);
+  vec2 maxShift = vec2(uLook.x * 0.048, -uLook.y * 0.036);
 
   vec2 topUv = baseUv - (1.0 - REF_DEPTH) * maxShift;
   vec2 botUv = baseUv - (0.0 - REF_DEPTH) * maxShift;
@@ -360,27 +381,20 @@ void main() {
     float browMask = rig.r;
     float lowerMask = rig.b;
 
-    // Independent asymmetric eyebrow reaction (leading brow arches slightly higher in curiosity!)
+    // Independent asymmetric eyebrow reaction (leading brow arches slightly higher in curiosity)
     float isRightSide = step(0.508, finalUv.x);
     float sideSign = isRightSide * 2.0 - 1.0; // -1 left brow, +1 right brow
-    float browLiftPx = gazeUp * 6.0 - gazeDown * 2.8 + uGaze.x * sideSign * 2.1 - uBlink * 1.4;
-    float browShiftXPx = uGaze.x * 2.8;
+    float browLiftPx = gazeUp * 4.8 - gazeDown * 2.2 + uGaze.x * sideSign * 1.6 - uBlink * 1.2;
+    float browShiftXPx = uGaze.x * 2.2;
 
-    // Lower eyelid & outer eye-corner muscle lift (subtle Duchenne smile-squint & lateral follow)
-    float lowerLiftPx = uEngage * 1.8 + abs(uGaze.x) * 1.3 + gazeUp * 0.9 + uBlink * 1.8;
-    float lowerShiftXPx = uGaze.x * 2.1;
-
-    // Subtle upper-lid crease lift right above aperture when looking up (strictly guarded below rigid black glasses rim!)
-    vec2 pxCoord = vec2(finalUv.x * IMG_SIZE.x, (1.0 - finalUv.y) * IMG_SIZE.y);
-    float belowTopRim = smoothstep(486.0, 498.0, pxCoord.y);
-    float uLidL = exp(-0.5 * (sq((pxCoord.x - 274.0) / 48.0) + sq((pxCoord.y - 506.0) / 9.5)));
-    float uLidR = exp(-0.5 * (sq((pxCoord.x - 522.0) / 46.0) + sq((pxCoord.y - 506.0) / 9.5)));
-    float upperCreaseLiftPx =
-      clamp(uLidL + uLidR, 0.0, 1.0) * belowTopRim * (gazeUp * 2.2 - gazeDown * 1.1 - uBlink * 1.4);
+    // Gentle under-eye cheek micro-follow (rig.b is strictly zeroed inside & around both eye
+    // apertures so the almond eye shape and round eyeballs NEVER shear or flatten!)
+    float lowerLiftPx = uEngage * 0.5 + gazeUp * 1.1 - gazeDown * 0.8 + uBlink * 1.6;
+    float lowerShiftXPx = uGaze.x * 0.8;
 
     vec2 muscleShiftPx = vec2(
       browMask * browShiftXPx + lowerMask * lowerShiftXPx,
-      browMask * browLiftPx + lowerMask * lowerLiftPx + upperCreaseLiftPx
+      browMask * browLiftPx + lowerMask * lowerLiftPx
     );
     // Subtract shift in bottom-up UV so +Y lifts features upward on screen
     sampleUv -= muscleShiftPx / IMG_SIZE;
@@ -400,12 +414,17 @@ void main() {
       vec4 scleraTex = texture2D(uSclera, eyeRoiUv);
       vec4 eyelidTex = texture2D(uEyelid, eyeRoiUv);
       if (scleraTex.a > 0.004 || eyelidTex.a > 0.004) {
-        float eyeActive = smoothstep(0.0, 0.055, length(uGaze) + uBlink * 2.0 + uConverge * 0.5);
+        float eyeActive = smoothstep(0.0, 0.045, length(uGaze) + uBlink * 2.5);
         if (eyeActive > 0.001) {
           vec2 px = vec2(sampleUv.x * IMG_SIZE.x, (1.0 - sampleUv.y) * IMG_SIZE.y);
+          // Real-human Hering's-Law binocular coupling: both eyes turn smoothly together with
+          // comfortable real-human travel (19.5px outer / 9.5px inner -> gentle 2:1 3/4 perspective
+          // match, never extreme 5:1 wall-eye!) while vertical gaze stays crisp & natural.
+          float gyBase = uGaze.y < 0.0 ? uGaze.y * 4.2 : uGaze.y * 6.8;
+          float arcY = 0.6 * sq(uGaze.x);
           if (sampleUv.x < 0.508) {
-            // Left eye (viewer's left) — subtle binocular inward convergence (+x) when cursor is right on nose
-            vec2 gShiftL = vec2(uGaze.x * 15.8 + uConverge * 2.1, uGaze.y * 8.2);
+            float gxL = uGaze.x < 0.0 ? uGaze.x * 19.5 : uGaze.x * 9.5;
+            vec2 gShiftL = vec2(gxL, gyBase + arcY);
             color = renderEyeAndLids(
               color,
               px,
@@ -413,25 +432,26 @@ void main() {
               scleraTex,
               eyelidTex,
               true,
-              270.00,
-              65.00,
-              vec3(29.8149, -1.6173, 513.4014),
-              vec3(-24.2403, 6.9470, 560.6852),
+              275.00,
+              59.00,
+              vec3(24.6743, 2.7044, 514.1365),
+              vec3(-19.9328, 2.9419, 560.1363),
               vec2(286.82, 526.76),
-              29.72,
-              0.56,
-              vec2(0.49, -0.10),
-              vec3(0.285, 0.152, 0.080),
-              vec3(0.095, 0.052, 0.036),
+              29.95,
+              0.505,
+              vec2(16.53, -1.80),
+              vec2(5.4, 3.3),
+              vec3(0.042, 0.020, 0.020),
+              vec3(0.088, 0.041, 0.030),
+              vec3(0.238, 0.124, 0.064),
               gShiftL,
-              gazeUp,
               gazeDown,
               uBlink,
               eyeActive
             );
           } else {
-            // Right eye (viewer's right) — subtle binocular inward convergence (-x)
-            vec2 gShiftR = vec2(uGaze.x * 15.8 - uConverge * 2.1, uGaze.y * 8.2);
+            float gxR = uGaze.x < 0.0 ? uGaze.x * 9.5 : uGaze.x * 19.5;
+            vec2 gShiftR = vec2(gxR, gyBase + arcY);
             color = renderEyeAndLids(
               color,
               px,
@@ -439,18 +459,19 @@ void main() {
               scleraTex,
               eyelidTex,
               false,
-              525.50,
-              57.50,
-              vec3(15.4975, -4.9608, 516.5463),
-              vec3(-30.7207, 6.6384, 561.1989),
+              530.00,
+              53.00,
+              vec3(13.1188, -2.3353, 516.9394),
+              vec3(-26.0499, 1.6816, 560.6252),
               vec2(516.90, 524.31),
-              30.62,
-              0.55,
-              vec2(0.50, -0.11),
-              vec3(0.325, 0.170, 0.078),
-              vec3(0.118, 0.060, 0.036),
+              30.85,
+              0.542,
+              vec2(17.42, -2.70),
+              vec2(5.8, 3.8),
+              vec3(0.040, 0.019, 0.017),
+              vec3(0.102, 0.048, 0.028),
+              vec3(0.288, 0.151, 0.070),
               gShiftR,
-              gazeUp,
               gazeDown,
               uBlink,
               eyeActive
@@ -564,9 +585,9 @@ export function HeroPortraitCanvas({
     let blinkStartMs = -1
     let currentBlink = 0
     let pendingDoubleBlink = false
-    const BLINK_CLOSE_MS = 74
-    const BLINK_HOLD_MS = 20
-    const BLINK_OPEN_MS = 138
+    const BLINK_CLOSE_MS = 64
+    const BLINK_HOLD_MS = 24
+    const BLINK_OPEN_MS = 132
     const BLINK_TOTAL_MS = BLINK_CLOSE_MS + BLINK_HOLD_MS + BLINK_OPEN_MS
 
     // WebGL handles (falls back seamlessly to original <img> if unavailable)
@@ -741,14 +762,14 @@ export function HeroPortraitCanvas({
           scheduleNextBlink(runDouble)
         } else if (elapsed < BLINK_CLOSE_MS) {
           const t = elapsed / BLINK_CLOSE_MS
-          currentBlink = t * t * (3 - 2 * t)
+          currentBlink = Math.pow(t, 1.45)
           blinking = true
         } else if (elapsed < BLINK_CLOSE_MS + BLINK_HOLD_MS) {
           currentBlink = 1
           blinking = true
         } else {
           const t = (elapsed - BLINK_CLOSE_MS - BLINK_HOLD_MS) / BLINK_OPEN_MS
-          currentBlink = Math.pow(1 - t, 2.15)
+          currentBlink = Math.pow(1 - t, 1.65)
           blinking = true
         }
       }
@@ -825,10 +846,11 @@ export function HeroPortraitCanvas({
       targetGazeX = Math.max(-1, Math.min(1, targetGazeX))
       targetGazeY = Math.max(-1, Math.min(1, targetGazeY))
 
-      // Subtle natural binocular convergence when hovering right between his glasses/nose bridge
+      // Ultra-subtle natural binocular convergence only right over the nose bridge
+      // (resting portrait already includes natural front-facing convergence)
       const eyeDist = Math.hypot(dx, dyEyes)
-      const convRadius = box.width * 0.22
-      targetConverge = eyeDist < convRadius ? Math.pow(1 - eyeDist / convRadius, 1.4) : 0
+      const convRadius = box.width * 0.14
+      targetConverge = eyeDist < convRadius ? Math.pow(1 - eyeDist / convRadius, 1.5) : 0
 
       // Smooth full-hero volumetric 3D head turn following right behind the eyes
       const headRefX = Math.max(box.width * 0.85, window.innerWidth * 0.42)

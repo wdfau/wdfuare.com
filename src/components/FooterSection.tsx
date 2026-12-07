@@ -29,7 +29,7 @@ export function FooterSection({ onContact }: FooterSectionProps) {
     <footer className="site-footer" aria-label="Footer">
       <div className="site-footer-inner">
         <FadeIn y={28} className="footer-cta">
-          <p className="footer-eyebrow">Have a project in mind?</p>
+          <p className="footer-eyebrow">Want to have me on your team?</p>
           <h2 className="hero-heading footer-title">Let&apos;s Create</h2>
           <div className="footer-cta-actions">
             <ContactButton onClick={onContact} />

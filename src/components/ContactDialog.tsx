@@ -33,7 +33,7 @@ export function ContactDialog({ dialogRef }: ContactDialogProps) {
   }
 
   const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-    `Project enquiry for ${OWNER_NAME}`,
+    `Reaching out to ${OWNER_NAME}`,
   )}&body=${encodeURIComponent(brief)}`
 
   return (
@@ -82,12 +82,12 @@ export function ContactDialog({ dialogRef }: ContactDialogProps) {
           </button>
         </div>
 
-        <label htmlFor={briefId}>Your project</label>
+        <label htmlFor={briefId}>Your message</label>
         <textarea
           id={briefId}
           value={brief}
           onChange={(event) => setBrief(event.target.value)}
-          placeholder="Tell me about your timeline, goals, and what we're building…"
+          placeholder="Tell me about your team, the role, or what we could build together…"
         />
 
         <p className="contact-hint">
