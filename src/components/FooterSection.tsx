@@ -2,7 +2,8 @@ import { useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowUp, Check, Copy } from 'lucide-react'
 import { CONTACT_EMAIL, OWNER_NAME } from '../data/portfolio'
 import { copyText } from '../utils/clipboard'
-import { REDUCED_MOTION_QUERY, resetMagneticSurface, updateMagneticSurface } from '../utils/motion'
+import { resetMagneticSurface, updateMagneticSurface } from '../utils/motion'
+import { smoothJumpToTop } from '../utils/smoothJump'
 import { ContactButton } from './ContactButton'
 import { FadeIn } from './FadeIn'
 
@@ -14,8 +15,7 @@ export function FooterSection({ onContact }: FooterSectionProps) {
   const [copied, setCopied] = useState(false)
 
   const scrollToTop = () => {
-    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+    void smoothJumpToTop({ updateHash: true })
   }
 
   const handleCopyEmail = async () => {

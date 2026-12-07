@@ -70,6 +70,10 @@ html {
   scroll-behavior: smooth;
 }
 
+html.is-scroll-instant {
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -105,6 +109,10 @@ button {
 :focus-visible {
   outline: 3px solid #aa85ff;
   outline-offset: 4px;
+}
+
+:is(header, section)[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* Global Zero-JS Top Reading Progress Hairline (Progressive Enhancement) */
@@ -1293,6 +1301,38 @@ button {
   padding: 80px 20px;
   overflow: clip;
   background: var(--ink);
+}
+
+/* Programmatic jump bypass: glide smoothly right past `#about` with all text cleanly lit,
+   reserving the pinned char-by-char scrollytelling strictly for manual scrolling. */
+html.is-auto-jumping .about-track::after {
+  display: none;
+}
+
+html.is-auto-jumping .about {
+  position: relative;
+}
+
+html.is-auto-jumping .about-letter {
+  animation: none !important;
+  opacity: 1 !important;
+  transition: opacity 0.18s ease;
+}
+
+html.is-auto-jumping[data-jump-target='about'] .decoration-scroll {
+  animation: none !important;
+  transform: translate3d(
+      calc(var(--scroll-x, 0px) * var(--jump-deco-f, 0.45)),
+      calc(var(--scroll-y, 0px) * var(--jump-deco-f, 0.45)),
+      0
+    )
+    rotate(calc(var(--scroll-rot, 0deg) * var(--jump-deco-f, 0.45)))
+    scale(
+      calc(
+        var(--scroll-s0, 0.95) +
+          (var(--scroll-s1, 1.05) - var(--scroll-s0, 0.95)) * var(--jump-deco-t, 0.725)
+      )
+    ) !important;
 }
 
 .about::before {

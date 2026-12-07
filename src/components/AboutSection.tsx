@@ -280,7 +280,7 @@ export function AboutSection({ onContact, onOpenResume }: AboutSectionProps) {
         }
 
         // 2. Scroll parallax fallback layer (when native CSS view-timeline is unavailable)
-        if (!supportsNativeScrollParallax) {
+        if (!supportsNativeScrollParallax && document.documentElement.dataset.jumpTarget !== 'about') {
           const scrollEl = scrollLayerRefs.current[index]
           if (scrollEl) {
             const sx = sp * item.scrollX
