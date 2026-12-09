@@ -152,7 +152,7 @@ export const RESUME_PROFILE = {
 } as const
 
 export const HERO_PORTRAIT = {
-  src: './images/portrait.webp',
+  src: './images/portrait.webp?v=6',
   alt: "June's UI/UX Designer & Engineer 3D portrait",
   width: 793,
   height: 922,
